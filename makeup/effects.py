@@ -1,11 +1,33 @@
 """Makeup rendering. Every effect is positioned from the tracked landmarks.
 
-Colours are BGR tuples, intensities are in [0, 1].
+Every effect is called as ``effect(frame, points, colour, intensity, style=...,
+segmented=...)``. Colours are BGR tuples, intensities are in [0, 1].
 """
 import cv2
 import numpy as np
 
 from . import landmarks as lm
+
+
+STYLES = {
+    "lipstick": ["satin", "matte", "sheer", "gloss", "gradient", "lined", "shimmer"],
+    "eyeshadow": ["soft", "smoky", "halo"],
+    "eyeliner": ["wing", "classic", "bold"],
+    "lashes": ["natural", "volume", "wispy"],
+    "blush": ["lifted", "apples"],
+}
+
+
+def _soften(mask, feather):
+    """Feather a uint8 mask over about ``feather`` pixels.
+
+    Wide feathering uses stack blur, whose cost does not grow with the radius.
+    """
+    k = int(feather) * 2 + 1
+    if k < 9:
+        return cv2.GaussianBlur(mask, (k, k), 0)
+    k = int(k * 0.75) | 1  # a stack blur of this width matches the Gaussian
+    return cv2.stackBlur(mask, (k, k))
 
 
 def _blend(frame, mask, colour, intensity, keep_texture=True):
@@ -18,26 +40,29 @@ def _blend(frame, mask, colour, intensity, keep_texture=True):
     if len(ys) == 0 or intensity <= 0:
         return
     box = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
-    roi = frame[box]
-    alpha = (mask[box] * intensity)[..., None]
+    roi = np.ascontiguousarray(frame[box])
+    mask = mask[box]
+    alpha = (mask * intensity).astype(np.float32)
+    # OpenCV arithmetic: several times faster here than the same NumPy expressions.
     if keep_texture:
-        lab = cv2.cvtColor(roi, cv2.COLOR_BGR2LAB).astype(np.float32)
+        lab = cv2.cvtColor(roi, cv2.COLOR_BGR2LAB)
         target = cv2.cvtColor(np.uint8([[colour]]), cv2.COLOR_BGR2LAB)[0, 0].astype(np.float32)
-        shift = target - lab[mask[box] > 0.5].mean(axis=0) if (mask[box] > 0.5).any() else target - lab.mean((0, 1))
+        inside = (mask > 0.5).view(np.uint8)
+        current = cv2.mean(lab, inside if cv2.hasNonZero(inside) else None)[:3]
+        shift = target - np.float32(current)
         shift[0] *= 0.5  # keep highlights and shadows
-        out = lab + alpha * shift
-        frame[box] = cv2.cvtColor(np.clip(out, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
+        change = cv2.merge([alpha * float(v) for v in shift])
+        frame[box] = cv2.cvtColor(cv2.add(lab, change, dtype=cv2.CV_8U), cv2.COLOR_LAB2BGR)
     else:
-        out = roi * (1 - alpha) + np.array(colour, np.float32) * alpha
-        frame[box] = np.clip(out, 0, 255).astype(np.uint8)
+        flat = np.full(roi.shape, colour, np.uint8)
+        frame[box] = cv2.blendLinear(roi, flat, 1 - alpha, alpha)
 
 
 def _polygon_mask(shape, polygons, feather):
     mask = np.zeros(shape[:2], np.uint8)
     cv2.fillPoly(mask, [np.round(p).astype(np.int32) for p in polygons], 255, cv2.LINE_AA)
     if feather > 0:
-        k = int(feather) * 2 + 1
-        mask = cv2.GaussianBlur(mask, (k, k), 0)
+        mask = _soften(mask, feather)
     return mask.astype(np.float32) / 255.0
 
 
@@ -63,14 +88,65 @@ def side_visibility(points):
     return {s: float(np.clip((d / widest - 0.15) / 0.35, 0, 1)) for s, d in dist.items()}
 
 
-def lipstick(frame, points, colour, intensity):
-    feather = face_width(points) * 0.006
-    roi, origin = _region(frame, points[lm.LIPS_OUTER], 3 * feather + 2)
-    if roi is None:
+def _lip_finish(roi, mask, finish, points, origin, width, intensity):
+    """Change how the lips reflect light, using their own brightness."""
+    inside = mask > 0.5
+    if inside.sum() < 20 or finish not in ("matte", "gloss", "sheer", "shimmer"):
+        return
+    lab = cv2.cvtColor(roi, cv2.COLOR_BGR2LAB).astype(np.float32)
+    light = lab[..., 0]
+    median, high = np.percentile(light[inside], [50, 92])
+    if finish == "matte":  # compress highlights
+        lab[..., 0] = np.where(light > median, light - mask * 0.65 * (light - median), light)
+        roi[:] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
+        return
+    if finish in ("gloss", "sheer"):
+        # Blurred first: boosting single bright pixels reads as glitter, not gloss.
+        smooth = cv2.GaussianBlur(light, (0, 0), max(1.0, width * 0.012))
+        shine = np.clip((smooth - median) / max(high - median, 8), 0, 1) * 0.28
+        lower = (points[[87, 14, 317]] + points[[84, 17, 314]]) / 2 - origin
+        streak = _strokes(roi.shape, [lower], width * 0.012, width * 0.022)
+        streak /= max(float(streak.max()), 1e-3)
+        amount = (shine + streak * 0.3) * mask * (0.5 + 0.5 * intensity)
+        if finish == "sheer":
+            amount *= 0.6
+    else:  # shimmer: fine pearly grain
+        rng = np.random.default_rng(3)
+        lips = points[lm.LIPS_OUTER] - origin
+        low, size = lips.min(axis=0), np.ptp(lips, axis=0)
+        sparkle = np.zeros(roi.shape[:2], np.float32)
+        # Positions are relative to the lips, so the grain sticks to them.
+        for u, v, bright in rng.uniform((0.05, 0.05, 0.3), (0.95, 0.95, 1.0), (140, 3)):
+            x, y = low + (u, v) * size
+            cv2.circle(sparkle, (int(round(x * 4)), int(round(y * 4))), max(1, int(width * 0.006)),
+                       float(bright), -1, cv2.LINE_AA, shift=2)
+        amount = cv2.GaussianBlur(sparkle, (3, 3), 0) * mask * 0.35 * (0.4 + 0.6 * intensity)
+    roi[:] = np.clip(roi + (255.0 - roi) * amount[..., None], 0, 255).astype(np.uint8)
+
+
+def _closed(line):
+    return np.vstack([line, line[:1]])
+
+
+def lipstick(frame, points, colour, intensity, style=None, **_):
+    style = style or "satin"
+    width = face_width(points)
+    feather = width * 0.006
+    roi, origin = _region(frame, points[lm.LIPS_OUTER], int(3 * feather) + 2)
+    if roi is None or intensity <= 0:
         return
     mask = _polygon_mask(roi.shape, [points[lm.LIPS_OUTER] - origin], feather)
-    mouth = _polygon_mask(roi.shape, [points[lm.LIPS_INNER] - origin], feather * 0.5)
-    _blend(roi, mask * (1 - mouth), colour, intensity)  # never paints teeth
+    mouth = _polygon_mask(roi.shape, [points[lm.LIPS_INNER] - origin], width * 0.003)
+    mask *= 1 - mouth  # never paints teeth
+    paint = mask
+    if style == "gradient":  # strongest where the lips meet, fading outwards
+        heart = _strokes(roi.shape, [_closed(points[lm.LIPS_INNER]) - origin], width * 0.03, width * 0.022)
+        paint = mask * (0.15 + 0.85 * np.clip(heart / max(float(heart.max()), 1e-3) * 1.3, 0, 1))
+    _blend(roi, paint, colour, intensity * (0.55 if style == "sheer" else 1.0))
+    if style == "lined":  # a darker pencil just inside the outer contour
+        line = _strokes(roi.shape, [_closed(points[lm.LIPS_OUTER]) - origin], width * 0.016, width * 0.004)
+        _blend(roi, line * mask, tuple(int(c * 0.6) for c in colour), min(1.0, intensity * 1.2))
+    _lip_finish(roi, mask, style, points, origin, width, intensity)
 
 
 def _lid_band(points, side, reach):
@@ -81,64 +157,84 @@ def _lid_band(points, side, reach):
     return lid, lid + reach * (brow_at_lid - lid)
 
 
-def eyeshadow(frame, points, colour, intensity):
+def eyeshadow(frame, points, colour, intensity, style=None, **_):
     weight = side_visibility(points)
-    feather = face_width(points) * 0.025
+    width = face_width(points)
+    feather = width * 0.025
+    reach = 0.68 if style == "smoky" else 0.55
     for side in ("left", "right"):
-        lid, top = _lid_band(points, side, 0.55)
+        lid, top = _lid_band(points, side, reach)
         shape = np.vstack([lid, top[::-1]])
         roi, origin = _region(frame, shape, 2 * feather + 2)
         if roi is None:
             continue
         mask = _polygon_mask(roi.shape, [shape - origin], feather)
         eye = _polygon_mask(roi.shape, [points[lm.EYE[side]] - origin], 1)
-        _blend(roi, mask * (1 - eye), colour, intensity * weight[side])
+        mask *= 1 - eye
+        _blend(roi, mask, colour, intensity * weight[side])
+        if style == "smoky":  # darker outer corner and lash line
+            corner = _strokes(roi.shape, [np.vstack([lid[:5], top[1:4][::-1]]) - origin], width * 0.03, width * 0.03)
+            dark = tuple(int(c * 0.45) for c in colour)
+            _blend(roi, corner * (1 - eye), dark, intensity * weight[side])
+        elif style == "halo":  # light centre of the lid
+            centre = (lid[3:6] + 0.45 * (top[3:6] - lid[3:6])) - origin
+            spot = _strokes(roi.shape, [centre], width * 0.035, width * 0.025)
+            light = tuple(int(c + (255 - c) * 0.55) for c in colour)
+            _blend(roi, spot * (1 - eye), light, intensity * weight[side])
 
 
 # Fixed positions on the eyelid (along the lid, towards the brow), size and
 # brightness. Reusing them every frame makes the glitter stick to the skin.
 _rng = np.random.default_rng(7)
-GLITTER = np.column_stack([_rng.uniform(0.08, 0.92, 55), _rng.beta(1.6, 2.6, 55),
-                           _rng.uniform(0, 1, 55), _rng.uniform(0.3, 1, 55)])
+GLITTER = np.column_stack([_rng.uniform(0.08, 0.92, 70), _rng.beta(1.6, 2.6, 70),
+                           _rng.uniform(0, 1, 70), _rng.uniform(0.4, 1.0, 70)])
 
 
-def glitter(frame, points, colour, intensity):
+def glitter(frame, points, colour, intensity, **_):
+    """A soft veil of the colour with a fine grain on top."""
     width = face_width(points)
     weight = side_visibility(points)
     for side in ("left", "right"):
         lid, top = _lid_band(points, side, 0.6)
-        roi, origin = _region(frame, np.vstack([lid, top]), width * 0.02 + 3)
+        roi, origin = _region(frame, np.vstack([lid, top]), width * 0.04 + 3)
         if roi is None:
             continue
         along = np.linspace(0, 1, len(lid))
-        mask = np.zeros(roi.shape[:2], np.float32)
+        dots = np.zeros(roi.shape[:2], np.float32)
         for u, v, size, bright in GLITTER:
             low = np.array([np.interp(u, along, lid[:, 0]), np.interp(u, along, lid[:, 1])])
             high = np.array([np.interp(u, along, top[:, 0]), np.interp(u, along, top[:, 1])])
             x, y = low + (0.12 + 0.88 * v) * (high - low) - origin
-            cv2.circle(mask, (int(round(x * 4)), int(round(y * 4))), int(round(width * (0.002 + 0.003 * size) * 4)),
+            cv2.circle(dots, (int(round(x * 4)), int(round(y * 4))), max(2, int(width * (0.0014 + 0.0016 * size) * 4)),
                        float(bright), -1, cv2.LINE_AA, shift=2)
-        _blend(roi, mask, colour, intensity * weight[side], keep_texture=False)
+        veil = _polygon_mask(roi.shape, [np.vstack([lid, (lid + 0.7 * (top - lid))[::-1]]) - origin], width * 0.02)
+        veil *= 1 - _polygon_mask(roi.shape, [points[lm.EYE[side]] - origin], 1)
+        _blend(roi, veil, colour, intensity * 0.45 * weight[side])
+        _blend(roi, cv2.GaussianBlur(dots, (3, 3), 0), colour, min(1.0, intensity * 1.1) * weight[side], keep_texture=False)
 
 
-def eyeliner(frame, points, colour, intensity):
+def eyeliner(frame, points, colour, intensity, style=None, **_):
     width = face_width(points)
     weight = side_visibility(points)
+    thickness = width * (0.016 if style == "bold" else 0.009)
     for side in ("left", "right"):
         lid = points[lm.UPPER_LID[side]]
-        wing = lid[0] + (lid[0] - lid[-1]) * 0.18 + (0, -width * 0.012)
-        line = np.vstack([wing, lid])
+        line = lid
+        if style != "classic":  # the flick past the outer corner
+            flick = 0.3 if style == "bold" else 0.18
+            wing = lid[0] + (lid[0] - lid[-1]) * flick + (0, -width * 0.012 * flick / 0.18)
+            line = np.vstack([wing, lid])
         roi, origin = _region(frame, line, width * 0.02 + 3)
         if roi is None:
             continue
         mask = np.zeros(roi.shape[:2], np.uint8)
         cv2.polylines(mask, [np.round(line - origin).astype(np.int32)], False, 255,
-                      max(1, int(width * 0.009)), cv2.LINE_AA)
+                      max(1, int(thickness)), cv2.LINE_AA)
         mask = cv2.GaussianBlur(mask, (3, 3), 0).astype(np.float32) / 255.0
         _blend(roi, mask, colour, intensity * weight[side], keep_texture=False)
 
 
-def eyebrows(frame, points, colour, intensity):
+def eyebrows(frame, points, colour, intensity, **_):
     weight = side_visibility(points)
     feather = face_width(points) * 0.012
     for side in ("left", "right"):
@@ -150,21 +246,24 @@ def eyebrows(frame, points, colour, intensity):
         _blend(roi, mask, colour, intensity * 0.7 * weight[side])
 
 
-def blush(frame, points, colour, intensity):
+def blush(frame, points, colour, intensity, style=None, **_):
     width = face_width(points)
     weight = side_visibility(points)
     for side in ("left", "right"):
         centre = points[lm.CHEEK[side]]
+        towards_ear = points[lm.FACE_SIDE[side]] - centre
+        axes = (width * 0.11, width * 0.07)
+        if style == "apples":  # round, on the fullest part of the cheek
+            centre = centre - 0.12 * towards_ear
+            axes = (width * 0.085, width * 0.08)
         roi, origin = _region(frame, centre[None], width * 0.2)
         if roi is None:
             continue
-        towards_ear = points[lm.FACE_SIDE[side]] - centre
         angle = np.degrees(np.arctan2(towards_ear[1], towards_ear[0]))
         mask = np.zeros(roi.shape[:2], np.uint8)
-        cv2.ellipse(mask, tuple(int(v) for v in np.round(centre - origin)), (int(width * 0.11), int(width * 0.07)),
+        cv2.ellipse(mask, tuple(int(v) for v in np.round(centre - origin)), (int(axes[0]), int(axes[1])),
                     angle, 0, 360, 255, -1, cv2.LINE_AA)
-        k = int(width * 0.08) * 2 + 1
-        soft = cv2.GaussianBlur(mask, (k, k), 0).astype(np.float32) / 255.0
+        soft = _soften(mask, width * 0.08).astype(np.float32) / 255.0
         oval = _polygon_mask(roi.shape, [points[lm.FACE_OVAL] - origin], 2)
         _blend(roi, soft * oval, colour, intensity * 0.6 * weight[side])
 
@@ -204,9 +303,9 @@ def skin_likeness(image, points):
     return cv2.GaussianBlur(like.astype(np.float32), (5, 5), 0)
 
 
-def skin_mask(shape, points):
+def skin_mask(shape, points, lift=0.17):
     """Face and forehead without eyes, lips and brows."""
-    mask = _polygon_mask(shape, [forehead_oval(points)], face_width(points) * 0.03)
+    mask = _polygon_mask(shape, [forehead_oval(points, lift)], face_width(points) * 0.03)
     holes = [points[lm.EYE["left"]], points[lm.EYE["right"]], points[lm.LIPS_OUTER]]
     holes += [np.vstack([points[lm.BROW_UPPER[s]], points[lm.BROW_LOWER[s]][::-1]]) for s in ("left", "right")]
     return mask * (1 - _polygon_mask(shape, holes, face_width(points) * 0.012))
@@ -217,33 +316,35 @@ def _top_indices(points):
     return [lm.FACE_OVAL.index(i) for i in lm.FOREHEAD_ARC]
 
 
-def foundation(frame, points, colour, intensity):
+def foundation(frame, points, colour, intensity, segmented=False, **_):
     """Skin smoothing and tint.
 
     This is the largest area, so the change is computed on a reduced copy and
     added to the full-resolution image, which keeps the fine skin texture.
     """
-    roi, origin = _region(frame, forehead_oval(points), face_width(points) * 0.08)
+    # With segmentation the hairline is known, so the region can reach higher.
+    lift = 0.3 if segmented else 0.17
+    roi, origin = _region(frame, forehead_oval(points, lift), face_width(points) * 0.08)
     if roi is None or intensity <= 0:
         return
     scale = min(1.0, 180.0 / roi.shape[1])
     small = cv2.resize(roi, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     local = (points - origin) * scale
-    mask = skin_mask(small.shape, local)
-    # Above the brows, only paint what looks like skin (bangs, hairline).
-    brows = local[lm.BROW_UPPER["left"] + lm.BROW_UPPER["right"]]
-    upper = _polygon_mask(small.shape, [np.vstack([forehead_oval(local)[_top_indices(local)], brows])], 3)
-    mask *= 1 - upper * (1 - skin_likeness(small, local))
+    mask = skin_mask(small.shape, local, lift)
+    if not segmented:  # colour heuristic to keep bangs and hairline clean
+        brows = local[lm.BROW_UPPER["left"] + lm.BROW_UPPER["right"]]
+        upper = _polygon_mask(small.shape, [np.vstack([forehead_oval(local)[_top_indices(local)], brows])], 3)
+        mask *= 1 - upper * (1 - skin_likeness(small, local))
     smooth = cv2.bilateralFilter(small, 7, 35, 7)
-    alpha = (mask * intensity)[..., None]
-    changed = np.clip(small * (1 - alpha) + smooth * alpha, 0, 255).astype(np.uint8)
+    alpha = (mask * intensity).astype(np.float32)
+    changed = cv2.blendLinear(np.ascontiguousarray(small), smooth, 1 - alpha, alpha)
     _blend(changed, mask, colour, intensity * 0.3)
-    difference = changed.astype(np.float32) - small.astype(np.float32)
+    difference = cv2.subtract(changed, small, dtype=cv2.CV_16S)
     size = (roi.shape[1], roi.shape[0])
-    roi[:] = np.clip(roi + cv2.resize(difference, size), 0, 255).astype(np.uint8)
+    roi[:] = cv2.add(np.ascontiguousarray(roi), cv2.resize(difference, size), dtype=cv2.CV_8U)
 
 
-def acne_remover(frame, points, colour, intensity):
+def acne_remover(frame, points, colour, intensity, **_):
     """Find small red or dark spots on the skin and fill them from around them.
 
     It cannot tell a pimple from a mole or a freckle. ``colour`` is unused.
@@ -252,7 +353,7 @@ def acne_remover(frame, points, colour, intensity):
     roi, origin = _region(frame, points[lm.FACE_OVAL], width * 0.05)
     if roi is None or intensity <= 0:
         return
-    scale = min(1.0, 220.0 / roi.shape[1])
+    scale = min(1.0, 160.0 / roi.shape[1])
     small = cv2.resize(roi, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     local = (points - origin) * scale
     face = width * scale
@@ -279,20 +380,19 @@ def acne_remover(frame, points, colour, intensity):
     healed = cv2.inpaint(small, mask, 3, cv2.INPAINT_TELEA)
     # Replace at full resolution: upsampling only a difference would leave rings.
     size = (roi.shape[1], roi.shape[0])
-    soft = cv2.GaussianBlur(cv2.resize(mask, size), (5, 5), 0).astype(np.float32)[..., None] / 255.0
+    soft = cv2.GaussianBlur(cv2.resize(mask, size), (5, 5), 0).astype(np.float32) / 255.0
     soft *= min(1.0, intensity * 1.3)
-    roi[:] = np.clip(roi * (1 - soft) + cv2.resize(healed, size) * soft, 0, 255).astype(np.uint8)
+    roi[:] = cv2.blendLinear(np.ascontiguousarray(roi), cv2.resize(healed, size), 1 - soft, soft)
 
 
 def _strokes(shape, lines, thickness, feather):
     mask = np.zeros(shape[:2], np.uint8)
     cv2.polylines(mask, [np.round(line).astype(np.int32) for line in lines], False, 255,
                   max(1, int(thickness)), cv2.LINE_AA)
-    k = int(feather) * 2 + 1
-    return cv2.GaussianBlur(mask, (k, k), 0).astype(np.float32) / 255.0
+    return _soften(mask, feather).astype(np.float32) / 255.0
 
 
-def contour(frame, points, colour, intensity):
+def contour(frame, points, colour, intensity, **_):
     width = face_width(points)
     weight = side_visibility(points)
     for side in ("left", "right"):
@@ -321,11 +421,27 @@ def _glow(frame, line, thickness, colour, intensity):
     roi[:] = np.clip(roi + (255.0 - roi) * light * mask * intensity * 0.55, 0, 255).astype(np.uint8)
 
 
-def highlight(frame, points, colour, intensity):
+def _cheekbone_glow(frame, bone, width, colour, intensity):
+    """Soft oval on top of the cheekbone, stopping short of the face edge."""
+    centre = bone[0] * 0.2 + bone[1] * 0.4 + bone[2] * 0.4
+    direction = bone[0] - bone[2]
+    roi, origin = _region(frame, centre[None], width * 0.2)
+    if roi is None or intensity <= 0:
+        return
+    mask = np.zeros(roi.shape[:2], np.uint8)
+    cv2.ellipse(mask, tuple(int(v) for v in np.round(centre - origin)),
+                (max(1, int(width * 0.07)), max(1, int(width * 0.026))),
+                float(np.degrees(np.arctan2(direction[1], direction[0]))), 0, 360, 255, -1, cv2.LINE_AA)
+    soft = _soften(mask, width * 0.06).astype(np.float32)[..., None] / 255.0
+    light = np.array(colour, np.float32) / 255.0
+    roi[:] = np.clip(roi + (255.0 - roi) * light * soft * intensity * 0.5, 0, 255).astype(np.uint8)
+
+
+def highlight(frame, points, colour, intensity, **_):
     width = face_width(points)
     weight = side_visibility(points)
     for side in ("left", "right"):
-        _glow(frame, points[lm.HIGHLIGHT_CHEEKBONE[side]], width * 0.035, colour, intensity * weight[side])
+        _cheekbone_glow(frame, points[lm.HIGHLIGHT_CHEEKBONE[side]], width, colour, intensity * weight[side])
     _glow(frame, points[lm.HIGHLIGHT_NOSE], width * 0.022, colour, intensity * 0.8)
     _glow(frame, points[lm.CUPID_BOW], width * 0.012, colour, intensity)
     for index, size in [(lm.FOREHEAD_CENTRE, 0.09), (lm.CHIN_CENTRE, 0.05)]:
@@ -333,12 +449,19 @@ def highlight(frame, points, colour, intensity):
         _glow(frame, np.array([dot, dot + (1, 0)]), width * size, colour, intensity * 0.6)
 
 
-def lashes(frame, points, colour, intensity):
+_LASH_NOISE = np.random.default_rng(11).uniform(-1, 1, (40, 3))  # length, angle, root
+# Lash count, length factor, stroke thickness, clumping.
+LASH_STYLES = {"natural": (18, 1.0, 0.0038, False), "volume": (30, 1.05, 0.0046, False),
+               "wispy": (22, 1.25, 0.0036, True)}
+
+
+def lashes(frame, points, colour, intensity, style=None, **_):
     """Mascara: curled lashes growing from the upper lid, longer outwards."""
     width = face_width(points)
     weight = side_visibility(points)
     if intensity <= 0:
         return
+    number, stretch, stroke, spikes = LASH_STYLES[style or "natural"]
     factor = 4  # draw large, then shrink, for fine smooth strokes
     for side in ("left", "right"):
         lid = points[lm.UPPER_LID[side]]  # outer corner first
@@ -347,25 +470,30 @@ def lashes(frame, points, colour, intensity):
         up /= np.linalg.norm(up) or 1.0
         outwards = lid[0] - lid[-1]
         outwards /= np.linalg.norm(outwards) or 1.0
-        roi, origin = _region(frame, lid, width * 0.08)
+        roi, origin = _region(frame, lid, width * 0.1)
         if roi is None:
             continue
         big = np.zeros((roi.shape[0] * factor, roi.shape[1] * factor), np.uint8)
-        steps = np.linspace(0, len(lid) - 1, 18)
+        steps = np.linspace(0, len(lid) - 1, number)
         for n, step in enumerate(steps[:-2]):
+            jitter_length, jitter_angle, jitter_root = _LASH_NOISE[n]
+            step = np.clip(step + 0.18 * jitter_root, 0, len(lid) - 1)
             root = np.array([np.interp(step, range(len(lid)), lid[:, 0]), np.interp(step, range(len(lid)), lid[:, 1])])
             outer = 1 - n / len(steps)  # 1 at the outer corner
-            length = width * (0.022 + 0.028 * outer) * (0.6 + 0.6 * intensity) * (1 if n % 2 else 0.8)
-            direction = up * 0.8 + outwards * (0.95 * outer - 0.15)
+            length = width * (0.022 + 0.028 * outer) * (0.6 + 0.6 * intensity) * stretch * (1 if n % 2 else 0.8)
+            if spikes and n % 4:
+                length *= 0.65
+            length *= 1 + 0.22 * jitter_length
+            direction = up * 0.8 + outwards * (0.95 * outer - 0.15 + 0.18 * jitter_angle)
             direction /= np.linalg.norm(direction)
             middle = root + direction * length * 0.55
             tip = middle + (direction * 0.6 + up * 0.5) * length * 0.5
             curve = np.round((np.array([root, middle, tip]) - origin) * factor).astype(np.int32)
-            thick = max(2, int(width * 0.0038 * factor))
+            thick = max(2, int(width * stroke * factor))
             cv2.line(big, tuple(map(int, curve[0])), tuple(map(int, curve[1])), 255, thick, cv2.LINE_AA)
             cv2.line(big, tuple(map(int, curve[1])), tuple(map(int, curve[2])), 255, max(1, thick // 2), cv2.LINE_AA)
         mask = cv2.resize(big, (roi.shape[1], roi.shape[0]), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
-        _blend(roi, np.clip(mask * 1.15, 0, 1), colour, min(1.0, 0.4 + intensity) * weight[side], keep_texture=False)
+        _blend(roi, mask, colour, min(0.92, 0.35 + intensity) * weight[side], keep_texture=False)
 
 
 # Drawing order matters: skin first, lines last.

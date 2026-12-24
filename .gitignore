@@ -2,8 +2,11 @@
 __pycache__/
 .pytest_cache/
 models/*.task
+models/*.tflite
 models/*.yaml
 data/raw/
 data/annotations/
 results/exports/
+results/uploads/
 *.mp4
+*.stackdump

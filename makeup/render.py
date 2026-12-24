@@ -1,21 +1,42 @@
 """Apply a look to one face, working only on the face region for speed."""
+import cv2
 import numpy as np
 
 from .effects import EFFECTS
 
 
-def apply_look(frame, points, look):
-    """Draw ``look`` on ``frame`` in place."""
-    h, w = frame.shape[:2]
+def face_region(points, shape, margin=0.25):
+    """Slices of the frame around a face, or None when it is off screen."""
+    h, w = shape[:2]
     low, high = points.min(axis=0), points.max(axis=0)
-    margin = 0.2 * (high - low).max()
-    x0, y0 = np.clip(low - margin, 0, (w, h)).astype(int)
-    x1, y1 = np.clip(high + margin + 1, 0, (w, h)).astype(int)
+    pad = margin * (high - low).max()
+    x0, y0 = np.clip(low - pad, 0, (w, h)).astype(int)
+    x1, y1 = np.clip(high + pad + 1, 0, (w, h)).astype(int)
     if x1 - x0 < 16 or y1 - y0 < 16:
+        return None
+    return slice(y0, y1), slice(x0, x1)
+
+
+def apply_look(frame, points, look, paintable=None):
+    """Draw ``look`` on ``frame`` in place.
+
+    ``look`` maps an effect name to (colour, intensity) or
+    (colour, intensity, style). ``paintable`` is a frame-sized map in [0, 1];
+    where it is 0 (hair, hand, glasses) the original pixels are kept.
+    """
+    box = face_region(points, frame.shape)
+    if box is None:
         return
-    roi = frame[y0:y1, x0:x1]
-    local = points - (x0, y0)
+    original = frame[box]
+    work = original.copy()
+    local = points - (box[1].start, box[0].start)
     for name, effect in EFFECTS.items():
         if name in look:
-            colour, intensity = look[name]
-            effect(roi, local, colour, intensity)
+            colour, intensity, *style = look[name]
+            effect(work, local, colour, intensity, style=style[0] if style else None,
+                   segmented=paintable is not None)
+    if paintable is None:
+        original[:] = work
+    else:
+        alpha = np.ascontiguousarray(paintable[box], np.float32)
+        original[:] = cv2.blendLinear(np.ascontiguousarray(original), work, 1 - alpha, alpha)

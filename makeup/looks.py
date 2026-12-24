@@ -5,11 +5,21 @@ def _bgr(code):
     return int(code[4:6], 16), int(code[2:4], 16), int(code[0:2], 16)
 
 
-# Muted, wearable shades. "Reference" colours are the ones in the project
-# specification's illustration.
-LIPSTICK_REDS = {name: _bgr(code) for name, code in [
-    ("Soft coral", "C26A5E"), ("Rosewood", "9E5258"), ("Brick", "8F4238"), ("Classic red", "A4252F"),
-    ("Reference red", "B00036"), ("Berry", "8A3450"), ("Ruby", "861F2D"), ("Wine", "6B2430")]}
+# Muted, wearable shades, grouped by family. "Reference" colours are the ones in
+# the project specification's illustration.
+LIPSTICK_FAMILIES = {family: {name: _bgr(code) for name, code in shades} for family, shades in [
+    ("Nudes", [("Nude beige", "B98272"), ("Peach nude", "C07F68"), ("Rose nude", "B5746F"),
+               ("Caramel", "A56A50")]),
+    ("Pinks", [("Baby pink", "D4848F"), ("Rose petal", "C4667A"), ("Rosewood", "9E5258"),
+               ("Hot pink", "C93A72"), ("Fuchsia", "A8286A")]),
+    ("Corals", [("Soft coral", "C26A5E"), ("Coral", "D0574A"), ("Terracotta", "A8503A")]),
+    ("Reds", [("Classic red", "A4252F"), ("Reference red", "B00036"), ("Cherry", "9B1B30"),
+              ("Tomato", "BC2E24"), ("Ruby", "861F2D")]),
+    ("Berries and plums", [("Berry", "8A3450"), ("Raspberry", "A02A5A"), ("Mauve pink", "8E5866"),
+                           ("Plum", "6E2C4E"), ("Wine", "6B2430")]),
+    ("Browns", [("Brick", "8F4238"), ("Cinnamon", "8A4B3A"), ("Mocha", "7A4B45"), ("Chocolate", "5E342C")]),
+]}
+LIPSTICK_SHADES = {name: colour for shades in LIPSTICK_FAMILIES.values() for name, colour in shades.items()}
 
 EYESHADOW_SHADES = {name: _bgr(code) for name, code in [
     ("Reference beige", "C9AD89"), ("Champagne", "CDB49A"), ("Taupe", "8A7468"), ("Reference brown", "8D4A38"),
@@ -26,17 +36,17 @@ _ACNE = (_bgr("FFFFFF"), 0.7)  # the colour is not used
 PRESETS = {
     "Natural": {"acne remover": _ACNE, "lashes": (_MASCARA, 0.3), "highlight": (_GLOW, 0.2),
                 "foundation": (_FOUNDATION, 0.3), "blush": (_bgr("C9807A"), 0.2),
-                "lipstick": (LIPSTICK_REDS["Rosewood"], 0.3)},
+                "lipstick": (LIPSTICK_SHADES["Rosewood"], 0.3)},
     "Evening": {"acne remover": _ACNE, "lashes": (_MASCARA, 0.45), "contour": (_CONTOUR, 0.3),
                 "highlight": (_GLOW, 0.35), "foundation": (_FOUNDATION, 0.35), "blush": (_bgr("B8696A"), 0.25),
                 "eyebrows": (_bgr("4A362C"), 0.25), "eyeshadow": (EYESHADOW_SHADES["Reference brown"], 0.4),
                 "glitter": (_bgr("E8D3B4"), 0.35), "eyeliner": (_LINER, 0.6),
-                "lipstick": (LIPSTICK_REDS["Reference red"], 0.5)},
+                "lipstick": (LIPSTICK_SHADES["Reference red"], 0.5)},
     "Soft pink": {"lashes": (_MASCARA, 0.45), "highlight": (_bgr("FFE4EC"), 0.3), "blush": (_bgr("D08A90"), 0.3), "eyeshadow": (EYESHADOW_SHADES["Soft rose"], 0.3),
                   "glitter": (_bgr("EBD9DA"), 0.3), "eyeliner": (_LINER, 0.4),
-                  "lipstick": (LIPSTICK_REDS["Soft coral"], 0.4)},
+                  "lipstick": (LIPSTICK_SHADES["Soft coral"], 0.4)},
     "Bronze": {"lashes": (_MASCARA, 0.45), "contour": (_CONTOUR, 0.4), "highlight": (_bgr("F8D9A8"), 0.35),
                "foundation": (_bgr("C99A7C"), 0.25), "blush": (_bgr("A86A56"), 0.25),
                "eyeshadow": (EYESHADOW_SHADES["Bronze"], 0.35), "glitter": (_bgr("D9B98F"), 0.35),
-               "eyeliner": (_LINER, 0.5), "lipstick": (LIPSTICK_REDS["Brick"], 0.45)},
+               "eyeliner": (_LINER, 0.5), "lipstick": (LIPSTICK_SHADES["Brick"], 0.45)},
 }
