@@ -44,6 +44,11 @@ exacte : minimiser le tremblement à l'arrêt sans que l'erreur d'aucun mouvemen
 **Comment le maquillage reste-t-il réaliste ?** Mélange en espace Lab : la chromaticité est
 déplacée vers la teinte, la luminance seulement à moitié, donc la texture reste. (`_blend`)
 
+**Pourquoi l'anti-imperfections ne clignote-t-il pas ?** Une tache proche du seuil était détectée une
+image sur deux. Le visage est ramené dans un repère fixe par une transformation affine, le score de
+chaque pixel est moyenné dans le temps, avec un seuil pour apparaître et un plus bas pour disparaître.
+(`acne_remover`)
+
 **Comment évitez-vous de peindre les dents ?** Le polygone intérieur des lèvres est soustrait.
 
 **Tête tournée ?** Le rapport des distances nez-bords atténue le côté caché. (`side_visibility`)

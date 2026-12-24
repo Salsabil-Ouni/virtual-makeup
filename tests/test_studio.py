@@ -54,6 +54,16 @@ def test_bad_requests_get_a_message(client):
     assert client.post("/api/video", headers=HEADERS, data=wrong).status_code == 400
 
 
+def test_lipstick_settings(client):
+    send = lambda options: client.post("/api/effect", headers=HEADERS, json={"name": "lipstick", "options": options})
+    assert send({"gloss": 0.7, "liner": 2, "liner_colour": "#112233"}).status_code == 200
+    options = client.get("/api/state").get_json()["look"]["lipstick"]["options"]
+    assert options["gloss"] == 0.7 and options["liner"] == 1.0 and options["liner_colour"] == "#112233"
+    assert send({"liner_colour": None}).status_code == 200
+    assert send({"glitter": 1}).status_code == 400
+    assert "lipstick" not in client.get("/api/config").get_json()["styles"]
+
+
 def test_video_is_processed_and_controls_apply(client, video):
     upload = {"file": (io.BytesIO(video.read_bytes()), "face.mp4")}
     assert client.post("/api/video", headers=HEADERS, data=upload).status_code == 200

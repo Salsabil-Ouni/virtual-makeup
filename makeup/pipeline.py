@@ -22,6 +22,7 @@ class MakeupPipeline:
         self.look = dict(PRESETS[look])
         self.show_landmarks = False
         self.paintable = {}  # face id -> map used on the last frame
+        self.memory = {}  # face id -> what the effects remember between frames
         self.timings = {"track": 0.0, "occlusion": 0.0, "render": 0.0}
         self.set_occlusion(occlusion)
 
@@ -40,10 +41,13 @@ class MakeupPipeline:
         faces = self.tracker.process(frame_bgr, timestamp_ms)
         self.timings["track"] = (time.perf_counter() - start) * 1000
 
+        tracked = [t.id for t in self.tracker.tracks]
+        self.memory = {k: v for k, v in self.memory.items() if k in tracked}
+
         start = time.perf_counter()
         self.paintable = {}
         if self.occlusion is not None:
-            self.occlusion.forget(keep=[t.id for t in self.tracker.tracks])
+            self.occlusion.forget(keep=tracked)
             for face in faces:
                 self.paintable[face.id] = self.occlusion.paintable(face.id, frame_bgr, face.points)
         self.timings["occlusion"] = (time.perf_counter() - start) * 1000
@@ -54,13 +58,19 @@ class MakeupPipeline:
         start = time.perf_counter()
         output = frame_bgr.copy()
         for face in faces:
-            apply_look(output, face.points, self.look, self.paintable.get(face.id))
+            apply_look(output, face.points, self.look, self.paintable.get(face.id),
+                       self.memory.setdefault(face.id, {}))
             if self.show_landmarks:
                 for x, y in face.points.astype(int):
                     if 0 <= y < output.shape[0] - 1 and 0 <= x < output.shape[1] - 1:
                         output[y:y + 2, x:x + 2] = (0, 255, 0)
         self.timings["render"] = (time.perf_counter() - start) * 1000
         return output
+
+    def reset(self):
+        """Forget every face (new video source)."""
+        self.tracker.reset()
+        self.paintable, self.memory = {}, {}
 
     def close(self):
         self.set_occlusion(False)

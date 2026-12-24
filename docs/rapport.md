@@ -101,12 +101,15 @@ suivante. En export et en évaluation, la segmentation est synchrone.
 ### 4.4 Rendu
 Masques polygonaux adoucis ; mélange dans l'espace Lab qui déplace la chromaticité vers la teinte et
 la luminance partiellement, ce qui conserve la texture ; intérieur de la bouche et yeux exclus ;
-finitions obtenues en modulant la luminance (brillance, mat) ou par des grains fixes par rapport au
-visage (paillettes, scintillant) ; atténuation du côté caché quand la tête tourne.
+effets mat et brillant réglables en modulant la luminance, grains fixes par rapport au visage
+(paillettes, scintillant), contour des lèvres d'épaisseur et de couleur réglables ; eye-liner
+effilé avec sa pointe, construit sur la paupière ; enlumineur en dégradés gaussiens ; atténuation du côté caché quand la tête tourne.
 
 ### 4.5 Anti-imperfections
 Écart à une image filtrée par médiane (plus rouge ou plus sombre), petites composantes connexes,
-puis inpainting. Il ne distingue pas un bouton d'un grain de beauté.
+puis inpainting. La recherche se fait dans une copie du visage toujours alignée de la même façon
+(transformation affine sur des points rigides) et les taches sont mémorisées d'image en image
+(moyenne glissante et double seuil). Il ne distingue pas un bouton d'un grain de beauté.
 
 ### 4.6 Teinte et copie de look
 Médiane Lab des deux joues ; catégorie par l'angle ITA = arctan((L - 50) / b) [10] ; 12 teintes
@@ -164,8 +167,8 @@ modifiés par le look « Evening ».
 
 | Objet | Sans gestion | Avec gestion |
 |---|---|---|
-| carte unie | 14,3 % | 0,1 % |
-| main | 9,3 % | 3,1 % |
+| carte unie | 25,0 % | 0,1 % |
+| main | 15,0 % | 4,6 % |
 
 La main reste le cas difficile : sa couleur est celle de la peau, et près du bord coupé du collage
 elle est prise pour le visage. Le seuil de confiance de la segmentation (0,5 à 0,9) a été choisi sur
@@ -187,20 +190,21 @@ cas le plus défavorable : les points sont devinés.
 
 ### 6.4 Copie de look
 Chacune des 26 teintes est appliquée à 4 visages, puis retrouvée depuis l'image maquillée : teinte
-exacte dans **33 %** des cas, parmi les trois plus proches dans **53 %** (hasard : 4 % et 12 %). La
+exacte dans **30 %** des cas, parmi les trois plus proches dans **54 %** (hasard : 4 % et 12 %). La
 couleur extraite reste influencée par la lèvre naturelle et par des teintes voisines : la fonction
 donne une couleur proche, pas une référence de produit.
 
 ### 6.5 Vitesse (aperçu en 960 px, visage d'environ 330 px)
 | Étape | Médiane |
 |---|---|
-| suivi des points | 26 ms |
-| maquillage, look Natural | 50 ms |
-| maquillage, look Evening (les 11 effets) | 64 ms |
-| segmentation (fil séparé, hors boucle) | 230 ms |
+| suivi des points | 31 ms |
+| maquillage, look Natural | 61 ms |
+| maquillage, look Evening (les 11 effets) | 84 ms |
+| segmentation (fil séparé, hors boucle) | 280 ms |
 
-Dans l'application : **8 à 10 images par seconde**. Ces mesures ont été prises pendant qu'un autre
-programme occupait une partie du processeur ; **[À COMPLÉTER : refaire sur une machine au repos]**.
+Dans l'application : **7 à 10 images par seconde** selon la charge de la machine. Ces mesures ont été
+prises pendant que d'autres programmes occupaient une partie du processeur ; **[À COMPLÉTER : refaire
+sur une machine au repos]**.
 L'export de fichier garde la pleine résolution. C'est la principale limite pour le direct.
 
 ### 6.6 Précision et stabilité sur nos vidéos
@@ -221,6 +225,8 @@ les tableaux « Stabilisation on filmed videos » et « Landmark accuracy » de 
 | Premier réglage fait sur des points déjà lissés par le modèle (un seul visage autorisé) | benchmark aligné sur l'application, nouveau réglage |
 | Rendu trop lent dans l'application (plus de 120 ms) | opérations OpenCV natives, flou à coût constant, aperçu en 960 px |
 | Enlumineur en bande, cils réguliers | dégradé elliptique, variation aléatoire fixe |
+| Anti-imperfections qui clignote (44 % des pixels corrigés changeaient d'état à chaque image) | recherche dans un repère lié au visage, taches mémorisées : 10 % |
+| Eye-liner en trait épais et droit | contour effilé construit sur la paupière, avec sa pointe |
 
 ## 8. Limites et perspectives
 - Une main rapide est maquillée pendant le court délai de segmentation.
@@ -229,7 +235,7 @@ les tableaux « Stabilisation on filmed videos » et « Landmark accuracy » de 
 - Les couleurs dépendent de la caméra et de l'éclairage ; les teintes sont génériques.
 - L'association par centre peut échouer si deux personnes se croisent.
 - MediaPipe en Python sous Windows n'utilise pas le GPU.
-- Environ 10 images par seconde en direct avec tous les effets : suivi et rendu se font l'un après
+- 7 à 10 images par seconde en direct avec tous les effets : suivi et rendu se font l'un après
   l'autre sur le CPU ; les exécuter en parallèle est la première amélioration à faire.
 - Perspectives : exécution GPU ou navigateur (MediaPipe Web), modèle de segmentation plus rapide,
   gamme de teintes d'une marque réelle, étude utilisateur.

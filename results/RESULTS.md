@@ -41,16 +41,16 @@ Object of known outline pasted over the mouth and a cheek, 4 images each.
 
 | Object | Occlusion handling | Object pixels painted % |
 |---|---|---|
-| card | off | 14.3 |
+| card | off | 25.0 |
 | card | on | 0.1 |
-| hand | off | 9.3 |
-| hand | on | 3.1 |
+| hand | off | 15.0 |
+| hand | on | 4.6 |
 
 ## Copy a look: recovering an applied lipstick shade
 
 | Trials | Shades | Top-1 | Top-3 | Mean colour distance |
 |---|---|---|---|---|
-| 104 | 26 | 32.7% | 52.9% | 8.4 |
+| 104 | 26 | 29.8% | 53.8% | 8.5 |
 
 ## Speed
 
@@ -58,18 +58,18 @@ Median face width 329 px. Processor: Intel64 Family 6 Model 141 Stepping 1, Genu
 
 | Stage | Median ms | P90 ms |
 |---|---|---|
-| tracking | 26.0 | 34.4 |
-| segmentation (background thread) | 229.3 | 259.2 |
-| effect: acne remover | 20.9 | 30.2 |
-| effect: foundation | 15.6 | 20.5 |
-| effect: contour | 6.2 | 9.7 |
-| effect: blush | 2.6 | 3.8 |
-| effect: highlight | 6.1 | 9.9 |
-| effect: eyebrows | 1.7 | 3.1 |
-| effect: eyeshadow | 2.0 | 3.4 |
-| effect: glitter | 8.7 | 11.1 |
-| effect: eyeliner | 1.2 | 2.1 |
-| effect: lashes | 5.0 | 6.3 |
-| effect: lipstick | 1.6 | 2.5 |
-| look: Natural | 50.0 | 62.6 |
-| look: Evening | 64.2 | 81.4 |
+| tracking | 31.1 | 41.5 |
+| segmentation (background thread) | 282.0 | 338.7 |
+| effect: acne remover | 28.8 | 40.5 |
+| effect: foundation | 18.4 | 26.5 |
+| effect: contour | 7.6 | 11.5 |
+| effect: blush | 3.0 | 5.2 |
+| effect: highlight | 7.7 | 13.4 |
+| effect: eyebrows | 2.2 | 4.7 |
+| effect: eyeshadow | 2.5 | 5.0 |
+| effect: glitter | 10.0 | 14.6 |
+| effect: eyeliner | 3.4 | 5.8 |
+| effect: lashes | 6.0 | 9.1 |
+| effect: lipstick | 2.5 | 5.0 |
+| look: Natural | 61.4 | 82.6 |
+| look: Evening | 83.9 | 106.9 |

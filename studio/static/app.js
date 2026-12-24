@@ -7,6 +7,9 @@ const TABS = {
   face: ["foundation", "acne remover", "contour", "blush", "highlight"],
 };
 const STYLE_NAMES = { wing: "winged" };
+const OPTION_NAMES = { matte: "Matte", gloss: "Gloss", shimmer: "Shimmer", liner: "Line thickness" };
+const LINER_COLOURS = [["Nude", "#9A5F55"], ["Rose", "#8E3F52"], ["Red", "#7E141E"], ["Berry", "#5E1E3A"],
+  ["Brown", "#53301F"]];
 
 let config, state, lookVersion = -1, frameId = 0, bitmap = null, comparing = false, split = 0.5;
 let busyUntil = 0;  // do not overwrite a control the user is moving
@@ -147,6 +150,7 @@ function buildControl(name) {
     button.dataset.name = shade.name;
     return button;
   });
+  if (config.options[name]) body.append(buildOptions(name, c));
   if (c.shades.length) {
     const list = element("div", { class: "shades" });
     let family = "";
@@ -161,6 +165,37 @@ function buildControl(name) {
   }
   c.card = element("div", { class: "control" }, head, body);
   return c.card;
+}
+
+// Extra sliders (matte, gloss, shimmer, lip line) and the lip line colour.
+function buildOptions(name, c) {
+  const box = element("div", { class: "options" });
+  const send = changes => sendEffect(name, { options: { ...state.look[name].options, ...changes }, on: true });
+  c.sliders = {};
+  for (const [key, label] of Object.entries(OPTION_NAMES)) {
+    let timer = null;
+    const range = element("input", { type: "range", min: 0, max: 100, "aria-label": label,
+      oninput: () => {
+        busyUntil = Date.now() + 600;
+        range.style.setProperty("--fill", `${range.value}%`);
+        clearTimeout(timer);
+        timer = setTimeout(() => send({ [key]: range.value / 100 }), 60);
+      } });
+    c.sliders[key] = range;
+    box.append(element("label", {}, element("span", {}, label), range));
+  }
+  c.linerAny = element("input", { type: "color", title: "Any line colour",
+    oninput: () => send({ liner_colour: c.linerAny.value.toUpperCase() }) });
+  c.linerAuto = element("button", { class: "auto", onclick: () => send({ liner_colour: null }) }, "Auto");
+  c.linerDots = LINER_COLOURS.map(([title, colour]) => {
+    const dot = element("button", { title, "aria-label": `${title} line`, style: `background:${colour}`,
+      onclick: () => send({ liner_colour: colour }) });
+    dot.dataset.value = colour;
+    return dot;
+  });
+  box.append(element("span", { class: "family" }, "Line colour"),
+    element("div", { class: "shades liner" }, c.linerAuto, ...c.linerDots, c.linerAny));
+  return box;
 }
 
 function paint(name) {
@@ -178,6 +213,16 @@ function paint(name) {
     if (chosen) shade = button.dataset.name;
   }
   c.label.textContent = shade;
+  if (c.sliders) {
+    for (const [key, range] of Object.entries(c.sliders)) {
+      range.value = Math.round(value.options[key] * 100);
+      range.style.setProperty("--fill", `${range.value}%`);
+    }
+    const line = value.options.liner_colour;
+    c.linerAuto.classList.toggle("on", !line);
+    for (const dot of c.linerDots) dot.classList.toggle("on", dot.dataset.value === line);
+    if (line) c.linerAny.value = line.toLowerCase();
+  }
 }
 
 function buildPanel() {

@@ -11,7 +11,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from makeup.effects import EFFECTS, STYLES
+from makeup.effects import EFFECTS, OPTIONS, STYLES
 from makeup.insights import Insights
 from makeup.looks import PRESETS
 from makeup.pipeline import MakeupPipeline
@@ -85,12 +85,21 @@ class Studio:
             entry = PRESETS[name].get(effect, base[effect])
             self.controls[effect] = {"on": effect in PRESETS[name], "color": to_hex(entry[0]),
                                      "intensity": entry[1], "style": STYLES.get(effect, [None])[0]}
+            if effect in OPTIONS:
+                self.controls[effect]["options"] = dict(OPTIONS[effect])
         self._apply_controls()
 
     def _apply_controls(self):
-        self.pipeline.look = {
-            name: (from_hex(c["color"]), c["intensity"], c["style"])
-            for name, c in self.controls.items() if c["on"]}
+        self.pipeline.look = {}
+        for name, c in self.controls.items():
+            if not c["on"]:
+                continue
+            style = c["style"]
+            if name in OPTIONS:  # the liner colour is kept as hex text in the controls
+                style = dict(c["options"])
+                if style["liner_colour"]:
+                    style["liner_colour"] = from_hex(style["liner_colour"])
+            self.pipeline.look[name] = (from_hex(c["color"]), c["intensity"], style)
         self.look_version += 1
         if self.paused or (self.capture is None and self.original is not None):
             self._publish(self.original, self.pipeline.render(self.original, self.faces))
@@ -117,6 +126,16 @@ class Studio:
                 if changes["style"] not in STYLES.get(name, []):
                     raise ValueError(f"Unknown style for {name}: {changes['style']}")
                 control["style"] = changes["style"]
+            if "options" in changes:
+                options = dict(control.get("options", {}))
+                for key, value in dict(changes["options"]).items():
+                    if key not in OPTIONS.get(name, {}):
+                        raise ValueError(f"Unknown setting for {name}: {key}")
+                    if key == "liner_colour":
+                        options[key] = to_hex(from_hex(value)) if value else None
+                    else:
+                        options[key] = float(np.clip(float(value), 0, 1))
+                control["options"] = options
             self.controls[name] = control
             self.preset = None
             self._apply_controls()
@@ -191,7 +210,7 @@ class Studio:
             self.video_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
             self.video_start = time.monotonic()
             self.video_index = 0
-            self.pipeline.tracker.reset()
+            self.pipeline.reset()
             self.insights.reset()
             self.message = ""
             self._last_tick = None

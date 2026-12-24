@@ -1,9 +1,10 @@
 """Stabilisers, head pose, occlusion, gestures and colour science."""
+import cv2
 import numpy as np
 import pytest
 
 from makeup import landmarks as lm
-from makeup.effects import EFFECTS, STYLES
+from makeup.effects import EFFECTS, OPTIONS, STYLES, eyeliner_shape
 from makeup.insights import Insights
 from makeup.looks import LIPSTICK_SHADES, PRESETS
 from makeup.render import apply_look
@@ -83,6 +84,74 @@ def test_every_style_renders(effect, style):
     out = frame.copy()
     apply_look(out, POINTS, {effect: ((0, 200, 0), 0.8, style)})
     assert (np.abs(out.astype(int) - frame).sum(axis=2) > 12).sum() > 30
+
+
+@pytest.mark.parametrize("setting", ["matte", "gloss", "shimmer", "liner"])
+def test_each_lipstick_slider_changes_the_lips_only(setting):
+    frame = drawn_face(POINTS)
+    # A bright patch gives the matte setting a highlight to flatten.
+    cv2.circle(frame, tuple(int(v) for v in (POINTS[17] + POINTS[14]) / 2), 6, (250, 250, 250), -1)
+    plain, changed = frame.copy(), frame.copy()
+    colour = (40, 30, 160)
+    apply_look(plain, POINTS, {"lipstick": (colour, 0.8)})
+    apply_look(changed, POINTS, {"lipstick": (colour, 0.8, {setting: 1.0})})
+    difference = np.abs(changed.astype(int) - plain).sum(axis=2)
+    assert (difference > 8).sum() > 10
+    ys, xs = np.nonzero(difference > 8)
+    low, high = POINTS[lm.LIPS_OUTER].min(axis=0), POINTS[lm.LIPS_OUTER].max(axis=0)
+    assert xs.min() > low[0] - 8 and xs.max() < high[0] + 8 and ys.min() > low[1] - 8 and ys.max() < high[1] + 8
+
+
+def test_lip_line_colour_can_be_chosen():
+    frame = drawn_face(POINTS)
+    apply_look(frame, POINTS, {"lipstick": ((40, 30, 160), 0.8, {"liner": 1.0, "liner_colour": (0, 255, 0)})})
+    assert ((frame[..., 1].astype(int) - frame[..., 2]) > 60).sum() > 30
+    assert set(OPTIONS["lipstick"]) == {"matte", "gloss", "shimmer", "liner", "liner_colour"}
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_winged_eyeliner_flicks_up_and_thickens_outwards(side):
+    outer, inner = POINTS[lm.UPPER_LID[side][0]], POINTS[lm.UPPER_LID[side][-1]]
+    shape = eyeliner_shape(POINTS, side, "wing")
+    tip = shape[np.argmax((shape - inner) @ (outer - inner))]
+    assert np.linalg.norm(tip - outer) > 0.04 * np.linalg.norm(POINTS[454] - POINTS[234])
+    assert tip[1] < outer[1] - 4  # above the outer corner
+    frame = np.full((480, 640, 3), 200, np.uint8)
+    apply_look(frame, POINTS, {"eyeliner": ((0, 0, 0), 1.0, "wing")})
+    dark = (frame[..., 0] < 120).sum(axis=0)  # thickness of the line, column by column
+    thickness = lambda share: dark[int(inner[0] + share * (outer[0] - inner[0]))]
+    assert thickness(0.85) > thickness(0.2)
+
+
+def test_blemish_remover_does_not_flash():
+    base = drawn_face(POINTS)
+    for x, y in (POINTS[50] + (4, 2), POINTS[280] + (-6, 5), POINTS[151]):
+        cv2.circle(base, (int(x), int(y)), 3, (100, 115, 190), -1)  # faint: close to the threshold
+
+    def changes(remember):
+        rng = np.random.default_rng(4)
+        memory, seen = {}, []
+        for _ in range(40):
+            frame = np.clip(base + rng.normal(0, 5, base.shape), 0, 255).astype(np.uint8)
+            out = frame.copy()
+            apply_look(out, POINTS, {"acne remover": ((0, 0, 0), 0.8)}, memory=memory if remember else None)
+            blurred = [cv2.GaussianBlur(image.astype(np.float32), (0, 0), 2) for image in (out, frame)]
+            seen.append(np.abs(blurred[0] - blurred[1]).max(axis=2) > 5)
+        return np.mean([np.count_nonzero(a ^ b) for a, b in zip(seen[15:], seen[16:])]), seen[-1].sum()
+
+    steady, corrected = changes(True)
+    flashing, _ = changes(False)
+    assert corrected > 10 and steady < 0.5 * flashing
+
+
+def test_highlighter_is_soft_at_full_strength():
+    frame = np.full((480, 640, 3), 120, np.uint8)
+    out = frame.copy()
+    apply_look(out, POINTS, {"highlight": ((255, 255, 255), 1.0)})
+    added = out[..., 0].astype(int) - 120
+    assert added.max() > 30
+    step = max(np.abs(np.diff(added, axis=0)).max(), np.abs(np.diff(added, axis=1)).max())
+    assert step <= 12  # no hard edge or thin line
 
 
 def make_face(**expressions):

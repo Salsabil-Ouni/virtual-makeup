@@ -5,7 +5,7 @@ from pathlib import Path
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
-from makeup.effects import EFFECTS, STYLES
+from makeup.effects import EFFECTS, OPTIONS, STYLES
 from makeup.looks import EYESHADOW_SHADES, LIPSTICK_FAMILIES, PRESETS
 
 from .engine import ROOT, SCENARIOS, to_hex
@@ -56,7 +56,7 @@ def create_app(studio, uploads=UPLOADS):
     @app.get("/api/config")
     def config():
         palette = lambda shades: [{"name": n, "color": to_hex(c)} for n, c in shades.items()]
-        return jsonify(effects=list(EFFECTS), styles=STYLES, scenarios=SCENARIOS,
+        return jsonify(effects=list(EFFECTS), styles=STYLES, options=OPTIONS, scenarios=SCENARIOS,
                        presets={n: [to_hex(e[0]) for k, e in look.items() if k != "acne remover"]
                                 for n, look in PRESETS.items()},
                        palettes={"lipstick": [dict(shade, family=family) for family, shades in LIPSTICK_FAMILIES.items()
@@ -111,7 +111,7 @@ def create_app(studio, uploads=UPLOADS):
     def effect():
         data = body()
         name = data.pop("name", None)
-        studio.set_effect(name, **{k: v for k, v in data.items() if k in ("on", "color", "intensity", "style")})
+        studio.set_effect(name, **{k: v for k, v in data.items() if k in ("on", "color", "intensity", "style", "options")})
         return done()
 
     @app.post("/api/clear")

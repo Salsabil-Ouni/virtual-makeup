@@ -17,12 +17,13 @@ def face_region(points, shape, margin=0.25):
     return slice(y0, y1), slice(x0, x1)
 
 
-def apply_look(frame, points, look, paintable=None):
+def apply_look(frame, points, look, paintable=None, memory=None):
     """Draw ``look`` on ``frame`` in place.
 
     ``look`` maps an effect name to (colour, intensity) or
     (colour, intensity, style). ``paintable`` is a frame-sized map in [0, 1];
-    where it is 0 (hair, hand, glasses) the original pixels are kept.
+    where it is 0 (hair, hand, glasses) the original pixels are kept. Give the
+    same ``memory`` dictionary on every frame of one face to keep effects steady.
     """
     box = face_region(points, frame.shape)
     if box is None:
@@ -34,7 +35,7 @@ def apply_look(frame, points, look, paintable=None):
         if name in look:
             colour, intensity, *style = look[name]
             effect(work, local, colour, intensity, style=style[0] if style else None,
-                   segmented=paintable is not None)
+                   segmented=paintable is not None, memory=memory)
     if paintable is None:
         original[:] = work
     else:

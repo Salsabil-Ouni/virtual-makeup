@@ -8,9 +8,9 @@ objets placés devant le visage ne sont pas maquillés. Tout s'exécute en local
 
 ## Fonctionnalités
 **Maquillage** : anti-imperfections, fond de teint, contouring, blush, enlumineur, sourcils, ombre à
-paupières (3 styles), paillettes, eye-liner (3 styles), mascara/cils (3 styles), rouge à lèvres
-(26 teintes par familles ; satiné, mat, transparent, glossy, dégradé, contour crayon,
-scintillant). Palettes et couleurs libres, intensité réglable, 4 looks.
+paupières (3 styles), paillettes, eye-liner (ailé, classique, épais), mascara/cils (3 styles), rouge à
+lèvres (26 teintes ; curseurs mat, brillant, scintillant et épaisseur du contour, couleur du contour
+au choix). Palettes et couleurs libres, intensité réglable, 4 looks.
 
 **Suivi** : jusqu'à 2 visages avec identifiants stables, 5 stabilisateurs comparables en direct
 (aucun, EMA, One Euro, tête et forme, flot optique), affichage optionnel des points.
