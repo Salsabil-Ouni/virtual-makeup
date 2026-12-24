@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glow Studio · Virtual Makeup Assistant</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='28' fill='%23ec5f9a'>♡</text></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo" aria-hidden="true">♡</span>
+    <div><h1>Glow Studio</h1><p>Virtual makeup assistant</p></div>
+  </div>
+  <div class="chips">
+    <span class="chip" id="chip-track"><i class="dot"></i><b>Camera off</b></span>
+    <span class="chip">Speed <b id="chip-fps">–</b></span>
+    <span class="chip" title="How much the stabiliser reduces trembling of the tracked points">Shake <b id="chip-shake">–</b></span>
+    <span class="chip">🔒 Stays on this computer</span>
+  </div>
+</header>
+
+<main>
+  <section class="stage-column">
+    <div class="stage card">
+      <canvas id="view"></canvas>
+      <div id="welcome">
+        <div class="heart">♡</div>
+        <h2>Hello, gorgeous</h2>
+        <p>Try on lipstick, eyeshadow, lashes and more. The makeup follows your face.</p>
+        <div class="row">
+          <button class="primary" data-act="camera">Start my camera</button>
+          <button data-act="video">Open a video</button>
+        </div>
+      </div>
+      <div id="alerts"></div>
+      <div id="countdown" hidden></div>
+      <div id="badge" hidden></div>
+      <div id="toast" role="status" hidden></div>
+    </div>
+
+    <div class="toolbar card">
+      <button data-act="camera" title="Start the webcam"><span>📷</span>Camera</button>
+      <button data-act="video" title="Open a video file"><span>🎞️</span>Video</button>
+      <button data-act="pause" title="Pause or play"><span>⏯️</span>Pause</button>
+      <button data-act="snapshot" title="Save a photo" class="shutter"><span>✨</span>Snapshot</button>
+      <button data-act="record" title="Record the result" id="record"><span>⏺️</span>Record</button>
+      <button data-act="compare" title="Drag the line to compare" id="compare"><span>🪞</span>Before / after</button>
+      <button data-act="stop" title="Close the source"><span>⏹️</span>Stop</button>
+    </div>
+
+    <div id="gallery" aria-label="Saved photos and videos"></div>
+    <input type="file" id="video-file" accept=".mp4,.avi,.mov,.mkv,.webm" hidden>
+  </section>
+
+  <aside class="panel card">
+    <nav class="tabs" role="tablist">
+      <button class="active" data-tab="looks">Looks</button>
+      <button data-tab="lips">Lips</button>
+      <button data-tab="eyes">Eyes</button>
+      <button data-tab="face">Face</button>
+      <button data-tab="magic">Magic</button>
+      <button data-tab="insights">Insights</button>
+      <button data-tab="lab">Settings</button>
+    </nav>
+
+    <div class="tab active" id="tab-looks">
+      <h3>Pick a look</h3>
+      <div id="presets" class="presets"></div>
+      <button class="wide ghost" data-act="clear">Remove all makeup</button>
+    </div>
+
+    <div class="tab" id="tab-lips"></div>
+    <div class="tab" id="tab-eyes"></div>
+    <div class="tab" id="tab-face"></div>
+
+    <div class="tab" id="tab-magic">
+      <div class="block">
+        <h3>Copy a look</h3>
+        <p>Choose a photo of a makeup you love. Its lip, eye and cheek colours are applied to your face. The photo is not saved.</p>
+        <button class="wide primary" data-act="reference">Choose a photo</button>
+        <input type="file" id="reference-file" accept="image/*" hidden>
+        <div id="copied" class="swatch-list"></div>
+      </div>
+      <div class="block">
+        <h3>Find my shade</h3>
+        <p>Measures your skin tone on both cheeks. Face a window or a soft white light for a fair result.</p>
+        <button class="wide primary" data-act="shade">Find my foundation</button>
+        <div id="shade-result"></div>
+      </div>
+      <div class="block">
+        <label class="switch-row">Hands-free mirror <input type="checkbox" class="switch" data-setting="gestures"></label>
+        <p>Smile for a second to take a photo (3 second countdown). Wink to try the next look.</p>
+      </div>
+    </div>
+
+    <div class="tab" id="tab-insights">
+      <h3>Head position</h3>
+      <div id="pose"></div>
+      <div class="stats">
+        <div><b id="s-detect">–</b><span>face found</span></div>
+        <div><b id="s-cover">–</b><span>covered</span></div>
+        <div><b id="s-blink">0</b><span>blinks</span></div>
+        <div><b id="s-smile">0</b><span>smiles</span></div>
+      </div>
+      <h3>Events</h3>
+      <ul id="events"></ul>
+      <p class="timings" id="timings"></p>
+      <div class="row">
+        <a class="button" href="/api/report.json" download>Session report</a>
+        <a class="button" href="/api/report.csv" download>Frame data (CSV)</a>
+      </div>
+    </div>
+
+    <div class="tab" id="tab-lab">
+      <h3>Tracking</h3>
+      <label class="field">Stabilisation
+        <select id="filter">
+          <option value="rigid_shape">Head and shape separated (recommended)</option>
+          <option value="one_euro">One Euro</option>
+          <option value="flow">Optical flow fusion</option>
+          <option value="ema">Moving average</option>
+          <option value="none">Off (raw detector)</option>
+        </select>
+      </label>
+      <label class="switch-row">Keep makeup off hands, hair and glasses <input type="checkbox" class="switch" data-setting="occlusion"></label>
+      <label class="switch-row">Mirror the webcam <input type="checkbox" class="switch" data-setting="mirror"></label>
+      <label class="switch-row">Show the 478 landmarks <input type="checkbox" class="switch" data-setting="landmarks"></label>
+
+      <div class="block">
+        <h3>Film a test clip</h3>
+        <p>Saves the untouched camera image with its conditions, for the evaluation.</p>
+        <label class="field">Scenario <select id="scenario"></select></label>
+        <label class="field">Set
+          <select id="split"><option value="test">Test (evaluation only)</option><option value="dev">Development (tuning)</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="consent"> Everyone filmed agreed to this recording</label>
+        <button class="wide" data-act="sample" id="sample">Start the test recording</button>
+      </div>
+
+      <div class="block">
+        <h3>Export the opened video</h3>
+        <p>Renders every frame at full quality with the current look.</p>
+        <button class="wide" data-act="export">Export with makeup</button>
+        <progress id="export-progress" max="1" value="0" hidden></progress>
+        <p id="export-result"></p>
+      </div>
+    </div>
+  </aside>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
