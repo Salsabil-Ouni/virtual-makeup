@@ -1,17 +1,27 @@
-# Virtual Makeup Assistant
+# Glow Studio : Virtual Makeup Assistant
 
 Projet semestriel 4, sujet 5 (Landmark Tracking), 5e année Génie Informatique DS.
 
-Maquillage virtuel sur webcam ou vidéo : les effets suivent le visage grâce au
-suivi de 478 points (MediaPipe Face Landmarker) et à un filtre One Euro.
+Maquillage virtuel sur webcam ou vidéo : 478 points du visage sont suivis, stabilisés dans le temps,
+et les effets restent en place quand la tête bouge, parle et tourne. Les mains, les cheveux et les
+objets placés devant le visage ne sont pas maquillés. Tout s'exécute en local, sur CPU.
 
 ## Fonctionnalités
-- Webcam ou fichier vidéo, jusqu'à 2 visages avec identifiants stables.
-- Fond de teint, contouring, blush, enlumineur, sourcils, ombre à paupières, paillettes, eye-liner, mascara/cils, rouge à lèvres (couleur et intensité réglables).
-- Correcteur d'imperfections : détection des petites taches rouges ou sombres et remplissage (inpainting).
-- Looks prédéfinis et recommandation selon la carnation estimée (angle ITA).
-- Effets atténués sur le côté du visage détourné ; les dents ne sont jamais peintes.
-- Comparaison avant/après, capture d'image, enregistrement vidéo.
+**Maquillage** : anti-imperfections, fond de teint, contouring, blush, enlumineur, sourcils, ombre à
+paupières (3 styles), paillettes, eye-liner (3 styles), mascara/cils (3 styles), rouge à lèvres
+(26 teintes par familles ; satiné, mat, transparent, glossy, dégradé, contour crayon,
+scintillant). Palettes et couleurs libres, intensité réglable, 4 looks.
+
+**Suivi** : jusqu'à 2 visages avec identifiants stables, 5 stabilisateurs comparables en direct
+(aucun, EMA, One Euro, tête et forme, flot optique), affichage optionnel des points.
+
+**Logique applicative** : alertes de cadrage, lumière et occlusion ; clignements, sourires et clins
+d'œil ; mode mains libres (sourire pour une photo, clin d'œil pour changer de look) ; pose de la
+tête ; position du visage image par image (CSV) ; taux de détection et réduction du tremblement ; rapport JSON/CSV.
+
+**Plus** : recherche de teinte de fond de teint (ITA et CIEDE2000), « copier un look » depuis une
+photo, comparaison avant/après, photo, enregistrement, export en pleine qualité, tournage de clips
+de test avec métadonnées.
 
 ## Installation (Python 3.11, Windows)
 ```
@@ -24,26 +34,55 @@ python scripts/download_models.py
 ## Lancement
 ```
 python app.py
+```
+Le navigateur s'ouvre sur `http://127.0.0.1:5000` (option `--port` pour changer). Sans interface :
+```
 python process_video.py entree.mp4 sortie.mp4 --look Evening
+```
+
+## Tests
+```
 python -m pytest -q
 ```
 
 ## Reproduire les évaluations
-Placer les vidéos de développement dans `data/raw/dev/` et les vidéos de test dans `data/raw/test/`.
+Protocole de tournage : `docs/protocole_donnees.md`. Vidéos de test dans `data/raw/test/`.
 ```
-python scripts/evaluate_stability.py "data/raw/test/*.mp4"
-python scripts/annotate.py "data/raw/test/*.mp4" --per-video 10
-python scripts/evaluate_accuracy.py
+python scripts/annotate.py "data/raw/test/*.mp4" --per-video 8
+python scripts/run_evaluation.py --videos "data/raw/test/*.mp4"
 ```
-Les résultats sont écrits dans `results/`. Le rapport est dans `docs/rapport.md`.
+Le bilan est écrit dans `results/RESULTS.md`, les graphiques dans `results/figures/`.
+
+| Script | Mesure |
+|---|---|
+| `benchmark_synthetic.py` | erreur et tremblement de chaque stabilisateur, vérité terrain exacte |
+| `evaluate_stability.py` | tremblement et retard sur vos vidéos |
+| `evaluate_accuracy.py` | NME sur images annotées, contre Haar + LBF |
+| `evaluate_robustness.py` | lumière, flou, bruit, résolution, rotation, occlusion |
+| `evaluate_occlusion.py` | maquillage déposé par erreur sur un objet |
+| `evaluate_transfer.py` | précision de « copier un look » |
+| `evaluate_speed.py` | temps de calcul par étape |
 
 ## Structure
-| Dossier | Contenu |
+| Chemin | Contenu |
 |---|---|
-| `makeup/` | suivi, filtres, effets, looks, carnation |
-| `scripts/` | téléchargement des modèles, annotation, évaluation |
+| `makeup/` | vision : suivi, filtres, segmentation, effets, gestes, teinte, copie de look |
+| `studio/engine.py` | application : sources vidéo, enregistrement, export, rapport |
+| `studio/server.py`, `studio/static/` | serveur local et interface web |
+| `scripts/` | modèles, annotation, évaluations, diapositives |
 | `tests/` | tests sur un visage synthétique (modèle canonique MediaPipe, Apache 2.0) |
-| `data/` | vidéos et annotations (non publiées, voir rapport) |
+| `docs/` | rapport, protocole, consentement, démonstration, soutenance |
+
+## Vie privée
+Le serveur n'écoute que sur `127.0.0.1` et refuse les requêtes venant d'autres sites. Aucune image ne
+quitte l'ordinateur. Les vidéos filmées et les annotations ne sont pas publiées sur GitHub.
+
+## Modèles et licences
+MediaPipe Face Landmarker et segmentation selfie multiclasse (Google, Apache 2.0) ; modèle LBF
+(référence de comparaison) ; les modèles sont téléchargés, pas versionnés.
 
 ## Contributions
-À compléter par le binôme.
+| Membre | Contributions |
+|---|---|
+| À compléter | |
+| À compléter | |
