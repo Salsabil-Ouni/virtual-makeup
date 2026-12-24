@@ -1,0 +1,10 @@
+condition,frames,detection_rate,deviation_percent
+clean,4,1.0,0.0
+low light,4,1.0,0.4303782318477647
+very low light,4,1.0,0.7832406452378113
+overexposed,4,1.0,1.1371581427644115
+blur,4,1.0,0.541636830827017
+sensor noise,4,1.0,0.9000015061504707
+low resolution,4,1.0,0.265454712831167
+rotated 20 deg,4,1.0,0.8410487176273528
+lower face covered,4,1.0,4.384142063910914

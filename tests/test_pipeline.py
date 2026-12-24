@@ -82,10 +82,10 @@ def test_face_partly_or_fully_outside_the_frame():
 def test_one_euro_reduces_jitter_and_follows_motion():
     rng = np.random.default_rng(1)
     still = [POINTS + rng.normal(0, 1, POINTS.shape) for _ in range(90)]
-    smoother = OneEuroFilter()
+    smoother = OneEuroFilter(min_cutoff=1.2, beta=8.0)
     out = np.array([smoother(p, i / 30) for i, p in enumerate(still)])
     assert np.diff(out[30:], axis=0).std() < 0.6 * np.diff(still[30:], axis=0).std()
-    smoother = OneEuroFilter()
+    smoother = OneEuroFilter(min_cutoff=1.2, beta=8.0)
     for i in range(60):
         last = smoother(POINTS + (i * 8, 0), i / 30)
     assert np.abs(last - (POINTS + (59 * 8, 0))).max() < 8

@@ -1,0 +1,150 @@
+"""Stabilisers, head pose, occlusion, gestures and colour science."""
+import numpy as np
+import pytest
+
+from makeup import landmarks as lm
+from makeup.effects import EFFECTS, STYLES
+from makeup.insights import Insights
+from makeup.looks import LIPSTICK_SHADES, PRESETS
+from makeup.render import apply_look
+from makeup.segmentation import move_mask
+from makeup.shades import analyse_skin, bgr_to_lab, delta_e_2000
+from makeup.smoothing import FILTERS, EMAFilter, OneEuroFilter, RigidShapeFilter
+from makeup.tracker import TrackedFace, head_pose
+from makeup.transfer import look_from_face
+from tests.synthetic import canonical_points, drawn_face
+
+POINTS = canonical_points()
+
+
+def rotation(points, degrees, centre=(320, 240)):
+    a = np.radians(degrees)
+    matrix = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    return (points - centre) @ matrix.T + centre
+
+
+@pytest.mark.parametrize("name", FILTERS)
+def test_filter_first_output_is_the_input(name):
+    grey = np.zeros((480, 640), np.uint8)
+    assert np.allclose(FILTERS[name]()(POINTS, 0.0, grey), POINTS)
+
+
+# Fixed parameters: this checks how each filter works, not the tuned defaults.
+@pytest.mark.parametrize("smoother", [EMAFilter(0.5), OneEuroFilter(1.2, 8.0), RigidShapeFilter()],
+                         ids=["ema", "one_euro", "rigid_shape"])
+def test_filter_reduces_trembling_on_a_still_face(smoother):
+    rng = np.random.default_rng(1)
+    frames = [POINTS + rng.normal(0, 1, POINTS.shape) for _ in range(90)]
+    out = np.array([smoother(p, i / 30) for i, p in enumerate(frames)])
+    assert np.diff(out[30:], axis=0).std() < 0.8 * np.diff(frames[30:], axis=0).std()
+
+
+def test_rigid_shape_follows_a_turning_head_across_the_angle_wrap():
+    smoother = FILTERS["rigid_shape"]()
+    for i in range(80):
+        truth = rotation(POINTS, 150 + i)  # the eye line passes through 180 degrees
+        out = smoother(truth, i / 30)
+    assert np.abs(out - truth).max() < 6
+
+
+def test_head_pose_signs():
+    identity = np.eye(4)
+    assert head_pose(identity) == pytest.approx((0, 0, 0))
+    a = np.radians(20)
+    about_y = np.array([[np.cos(a), 0, np.sin(a), 0], [0, 1, 0, 0], [-np.sin(a), 0, np.cos(a), 0], [0, 0, 0, 1]])
+    assert head_pose(about_y) == pytest.approx((20, 0, 0))
+
+
+def test_nothing_is_painted_where_the_face_is_hidden():
+    frame = drawn_face(POINTS)
+    hidden = np.zeros(frame.shape[:2], np.float32)
+    out = frame.copy()
+    apply_look(out, POINTS, PRESETS["Evening"], hidden)
+    assert np.array_equal(out, frame)
+    half = np.ones(frame.shape[:2], np.float32)
+    half[:, :320] = 0
+    apply_look(out, POINTS, PRESETS["Evening"], half)
+    assert np.array_equal(out[:, :320], frame[:, :320]) and not np.array_equal(out[:, 320:], frame[:, 320:])
+
+
+def test_mask_follows_the_face():
+    mask = np.zeros((100, 100), np.float32)
+    mask[40:60, 40:60] = 1
+    to_frame = np.float32([[1, 0, 270], [0, 1, 190]])  # crop placed around (320, 240)
+    moved = move_mask(mask, to_frame, POINTS, POINTS + (30, -10), (480, 640))
+    ys, xs = np.nonzero(moved > 0.5)
+    assert xs.mean() == pytest.approx(349.5, abs=1) and ys.mean() == pytest.approx(229.5, abs=1)
+
+
+@pytest.mark.parametrize("effect, style", [(e, s) for e, styles in STYLES.items() for s in styles])
+def test_every_style_renders(effect, style):
+    assert effect in EFFECTS
+    frame = drawn_face(POINTS)
+    out = frame.copy()
+    apply_look(out, POINTS, {effect: ((0, 200, 0), 0.8, style)})
+    assert (np.abs(out.astype(int) - frame).sum(axis=2) > 12).sum() > 30
+
+
+def make_face(**expressions):
+    face = TrackedFace(0, None)
+    face.points = face.raw = POINTS
+    face.expressions = expressions
+    return face
+
+
+def run(insights, seconds, start=0.0, **expressions):
+    frame = drawn_face(POINTS)
+    gestures = []
+    for i in range(int(seconds * 30)):
+        state = insights.update([make_face(**expressions)], frame, None, start + i / 30)
+        gestures += state["gestures"]
+    return state, gestures
+
+
+def test_blinks_smiles_and_winks_are_counted_once():
+    insights = Insights()
+    run(insights, 0.2)
+    run(insights, 0.2, 0.2, eyeBlinkLeft=0.9, eyeBlinkRight=0.9)
+    state, _ = run(insights, 0.2, 0.4)
+    assert state["counts"]["blink"] == 1
+    _, gestures = run(insights, 3.0, 1.0, mouthSmileLeft=0.9, mouthSmileRight=0.9)
+    assert gestures == ["smile"]
+    _, gestures = run(insights, 1.0, 5.0, eyeBlinkLeft=0.9, eyeBlinkRight=0.05)
+    assert gestures == ["wink"]
+
+
+def test_alerts_and_report():
+    insights = Insights()
+    frame = drawn_face(POINTS)
+    covered = np.zeros(frame.shape[:2], np.float32)
+    state = insights.update([make_face()], frame, covered, 0.0)
+    assert state["occlusion"] == 1.0 and any("covers" in a for a in state["alerts"])
+    state = insights.update([], frame, None, 0.1)
+    assert state["counts"]["face lost"] == 1 and state["alerts"]
+    report = insights.report()
+    assert report["frames"] == 2 and report["detection_rate"] == 0.5
+
+
+def test_ciede2000_matches_the_published_test_pair():
+    # Sharma, Wu and Dalal (2005), table 1, pair 1.
+    assert delta_e_2000((50, 2.6772, -79.7751), (50, 0, -82.7485)) == pytest.approx(2.0425, abs=1e-4)
+
+
+def test_shade_finder_prefers_the_closest_shade():
+    frame = np.full((480, 640, 3), (124, 162, 210), np.uint8)  # "05 Natural"
+    result = analyse_skin(frame, POINTS)
+    assert result["shades"][0]["name"] == "05 Natural" and result["shades"][0]["delta_e"] < 1
+
+
+def test_copy_a_look_recovers_the_lipstick_colour():
+    frame = drawn_face(POINTS)
+    wine = LIPSTICK_SHADES["Wine"]
+    apply_look(frame, POINTS, {"lipstick": (wine, 0.9)})
+    found = look_from_face(frame, POINTS)["lipstick"][0]
+    assert delta_e_2000(bgr_to_lab(found), bgr_to_lab(wine)) < delta_e_2000(
+        bgr_to_lab(found), bgr_to_lab(LIPSTICK_SHADES["Soft coral"]))
+    assert "eyeshadow" not in look_from_face(drawn_face(POINTS), POINTS)
+
+
+def test_reference_points_are_consistent():
+    assert len(lm.EVAL_POINTS_68) == len(lm.EVAL_POINTS_MEDIAPIPE) == len(lm.EVAL_POINT_NAMES)
