@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+models/*.task
+models/*.yaml
+data/raw/
+data/annotations/
+results/exports/
+*.mp4
