@@ -11,6 +11,27 @@ const OPTION_NAMES = { matte: "Matte", gloss: "Gloss", shimmer: "Shimmer", liner
 const LINER_COLOURS = [["Nude", "#9A5F55"], ["Rose", "#8E3F52"], ["Red", "#7E141E"], ["Berry", "#5E1E3A"],
   ["Brown", "#53301F"]];
 
+// Said when a makeup is added or changed, then every few seconds while a face is on screen.
+const FEATURE_COMPLIMENTS = {
+  lipstick: ["That lip colour was made for you", "Your lips look gorgeous in this shade"],
+  eyeshadow: ["Your eyes are glowing", "That shade makes your eyes pop"],
+  glitter: ["You sparkle so beautifully", "A little glitter and you shine"],
+  eyeliner: ["That liner is so sharp on you", "Your eyes look stunning with that line"],
+  lashes: ["Those lashes are to die for", "One blink and everyone is charmed"],
+  eyebrows: ["Your brows frame your face perfectly", "Brows on point, you look amazing"],
+  foundation: ["Your skin looks radiant", "So smooth and fresh, lovely"],
+  "acne remover": ["Your skin is glowing", "Clear and lovely, though you were already beautiful"],
+  contour: ["Those cheekbones, wow", "Beautifully sculpted, it really suits you"],
+  blush: ["Such a sweet rosy glow", "That blush looks adorable on you"],
+  highlight: ["You are absolutely radiant", "You catch the light like a star"],
+  look: ["This whole look is stunning on you", "You wear this look beautifully", "Ready for the red carpet"],
+};
+const COMPLIMENTS = ["You look amazing", "Gorgeous, simply gorgeous", "You are glowing today",
+  "That face deserves a photo", "So pretty", "You look wonderful", "Confidence looks great on you",
+  "Absolutely stunning", "You light up the screen", "Beautiful, inside and out"];
+const SMILE_COMPLIMENTS = ["What a beautiful smile", "That smile is everything", "Keep smiling, it suits you"];
+const COMPLIMENT_EVERY = 5000;  // ms
+
 let config, state, lookVersion = -1, frameId = 0, bitmap = null, comparing = false, split = 0.5;
 let busyUntil = 0;  // do not overwrite a control the user is moving
 
@@ -240,6 +261,40 @@ function buildPanel() {
     element("b", { id: `pose-${axis}-value` }, "–"))));
 }
 
+// ---------------------------------------------------------------- compliments
+let lookSeen = null, smilesSeen = 0, complimentAt = 0, lastCompliment = "", lastAdded = "";
+
+function compliment(lines) {
+  const choices = lines.filter(line => line !== lastCompliment);
+  lastCompliment = choices[Math.floor(Math.random() * choices.length)];
+  complimentAt = Date.now();
+  const box = $("#compliment");
+  box.textContent = `${lastCompliment} ♡`;
+  box.hidden = false;
+  box.classList.remove("pop");
+  void box.offsetWidth;  // restart the animation
+  box.classList.add("pop");
+}
+
+// Watching the server's look covers clicks, ready-made looks, copied looks and gestures alike.
+function updateCompliments(insight, watching) {
+  const look = Object.fromEntries(Object.entries(state.look).map(
+    ([name, v]) => [name, v.on ? `${v.color} ${v.style}` : ""]));
+  const added = lookSeen ? Object.keys(look).filter(name => look[name] && look[name] !== lookSeen[name]) : [];
+  lookSeen = look;
+  const smiles = (insight.counts || {}).smile || 0, smiled = smiles > smilesSeen;
+  smilesSeen = smiles;
+  // Dragging the colour picker changes one feature many times: do not flicker.
+  if (added.length && (added.join() !== lastAdded || Date.now() - complimentAt > 2000)) {
+    lastAdded = added.join();
+    compliment(FEATURE_COMPLIMENTS[added.length > 1 ? "look" : added[0]]);
+  } else if (watching && smiled) compliment(SMILE_COMPLIMENTS);
+  else if (Date.now() - complimentAt >= COMPLIMENT_EVERY) {
+    if (watching) compliment(COMPLIMENTS);
+    else $("#compliment").hidden = true;
+  }
+}
+
 // ---------------------------------------------------------------- state
 let galleryKey = "";
 async function refreshGallery() {
@@ -281,6 +336,7 @@ function apply(next) {
   $("#sample").textContent = state.sampling ? "Stop the test recording" : "Start the test recording";
   if (state.message && state.message !== lastMessage) toast(state.message);
   lastMessage = state.message;
+  updateCompliments(insight, live && !state.paused && Boolean(insight.face));
 
   for (const axis of ["yaw", "pitch", "roll"]) {
     const value = insight.pose ? insight.pose[axis] : 0;
