@@ -168,7 +168,7 @@ modifiés par le look « Evening ».
 | Objet | Sans gestion | Avec gestion |
 |---|---|---|
 | carte unie | 25,0 % | 0,1 % |
-| main | 15,0 % | 4,6 % |
+| main | 15,0 % | 4,7 % |
 
 La main reste le cas difficile : sa couleur est celle de la peau, et près du bord coupé du collage
 elle est prise pour le visage. Le seuil de confiance de la segmentation (0,5 à 0,9) a été choisi sur

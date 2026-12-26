@@ -44,7 +44,7 @@ Object of known outline pasted over the mouth and a cheek, 4 images each.
 | card | off | 25.0 |
 | card | on | 0.1 |
 | hand | off | 15.0 |
-| hand | on | 4.6 |
+| hand | on | 4.7 |
 
 ## Copy a look: recovering an applied lipstick shade
 

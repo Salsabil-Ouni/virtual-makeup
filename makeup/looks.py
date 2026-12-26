@@ -41,7 +41,7 @@ PRESETS = {
                 "highlight": (_GLOW, 0.35), "foundation": (_FOUNDATION, 0.35), "blush": (_bgr("B8696A"), 0.25),
                 "eyebrows": (_bgr("4A362C"), 0.25), "eyeshadow": (EYESHADOW_SHADES["Reference brown"], 0.4),
                 "glitter": (_bgr("E8D3B4"), 0.35), "eyeliner": (_LINER, 0.6),
-                "lipstick": (LIPSTICK_SHADES["Reference red"], 0.5)},
+                "lipstick": (LIPSTICK_SHADES["Classic red"], 0.65)},
     "Soft pink": {"lashes": (_MASCARA, 0.45), "highlight": (_bgr("FFE4EC"), 0.3), "blush": (_bgr("D08A90"), 0.3), "eyeshadow": (EYESHADOW_SHADES["Soft rose"], 0.3),
                   "glitter": (_bgr("EBD9DA"), 0.3), "eyeliner": (_LINER, 0.4),
                   "lipstick": (LIPSTICK_SHADES["Soft coral"], 0.4)},
