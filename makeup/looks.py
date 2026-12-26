@@ -10,8 +10,8 @@ def _bgr(code):
 LIPSTICK_FAMILIES = {family: {name: _bgr(code) for name, code in shades} for family, shades in [
     ("Nudes", [("Nude beige", "B98272"), ("Peach nude", "C07F68"), ("Rose nude", "B5746F"),
                ("Caramel", "A56A50")]),
-   ("Pinks", [("Baby pink", "E8B7BC"), ("Rose petal", "D99A9F"), ("Rosewood", "B57A7A"),
-               ("Peony", "E3A0AE"), ("Soft mauve", "BC8A9B")]),
+    ("Pinks", [("Fig rose", "A8525C"), ("Pink beige", "B8706F"), ("Rosewood", "9E5258"),
+               ("Peach coral", "D4655C"), ("Cherry tint", "B52F45")]),  # Korean-style tints
     ("Corals", [("Soft coral", "C26A5E"), ("Coral", "D0574A"), ("Terracotta", "A8503A")]),
     ("Reds", [("Classic red", "A4252F"), ("Reference red", "B00036"), ("Cherry", "9B1B30"),
               ("Tomato", "BC2E24"), ("Ruby", "861F2D")]),
