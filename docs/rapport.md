@@ -190,7 +190,7 @@ cas le plus défavorable : les points sont devinés.
 
 ### 6.4 Copie de look
 Chacune des 26 teintes est appliquée à 4 visages, puis retrouvée depuis l'image maquillée : teinte
-exacte dans **30 %** des cas, parmi les trois plus proches dans **54 %** (hasard : 4 % et 12 %). La
+exacte dans **30 %** des cas, parmi les trois plus proches dans **52 %** (hasard : 4 % et 12 %). La
 couleur extraite reste influencée par la lèvre naturelle et par des teintes voisines : la fonction
 donne une couleur proche, pas une référence de produit.
 

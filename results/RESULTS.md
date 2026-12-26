@@ -50,7 +50,7 @@ Object of known outline pasted over the mouth and a cheek, 4 images each.
 
 | Trials | Shades | Top-1 | Top-3 | Mean colour distance |
 |---|---|---|---|---|
-| 104 | 26 | 29.8% | 53.8% | 8.5 |
+| 104 | 26 | 29.8% | 51.9% | 8.9 |
 
 ## Speed
 
