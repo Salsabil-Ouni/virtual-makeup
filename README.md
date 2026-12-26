@@ -14,7 +14,7 @@ au choix). Palettes et couleurs libres, intensité réglable, 4 looks.
 
 **Compliments** : un mot gentil à chaque maquillage ajouté ou modifié, à chaque sourire, puis toutes
 les 5 secondes tant qu'un visage est à l'écran (affichés dans l'interface seulement, jamais sur les
-photos ni les vidéos enregistrées).
+photos ni les vidéos enregistrées). Désactivables dans les réglages.
 
 **Suivi** : jusqu'à 2 visages avec identifiants stables, 5 stabilisateurs comparables en direct
 (aucun, EMA, One Euro, tête et forme, flot optique), affichage optionnel des points.

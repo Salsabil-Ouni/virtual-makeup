@@ -284,6 +284,7 @@ function updateCompliments(insight, watching) {
   lookSeen = look;
   const smiles = (insight.counts || {}).smile || 0, smiled = smiles > smilesSeen;
   smilesSeen = smiles;
+  if (!$("#compliments").checked) return;  // checked after the above, so nothing old pops up later
   // Dragging the colour picker changes one feature many times: do not flicker.
   if (added.length && (added.join() !== lastAdded || Date.now() - complimentAt > 2000)) {
     lastAdded = added.join();
@@ -294,6 +295,14 @@ function updateCompliments(insight, watching) {
     else $("#compliment").hidden = true;
   }
 }
+
+// The on/off choice is remembered by this browser; storage can be blocked, hence the try.
+try { $("#compliments").checked = localStorage.getItem("compliments") !== "off"; } catch {}
+$("#compliments").addEventListener("change", event => {
+  try { localStorage.setItem("compliments", event.target.checked ? "on" : "off"); } catch {}
+  complimentAt = 0;  // switched back on: speak at the next update
+  if (!event.target.checked) $("#compliment").hidden = true;
+});
 
 // ---------------------------------------------------------------- state
 let galleryKey = "";
