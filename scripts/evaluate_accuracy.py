@@ -3,6 +3,10 @@
     python scripts/evaluate_accuracy.py
 
 NME is the mean point error divided by the distance between outer eye corners.
+
+If a second person annotated some of the same frames (annotate.py --out
+data/annotations/points_b.json), the gap between the two annotators is also
+measured: an NME cannot be trusted below it.
 """
 import csv
 import json
@@ -45,6 +49,15 @@ def lbf_model():
     return predict
 
 
+def annotator_gap(first, second):
+    """Mean distance between two annotators, on the frames both annotated."""
+    gaps = []
+    for key in sorted(set(first) & set(second)):
+        a, b = np.array(first[key]), np.array(second[key])
+        gaps.append(np.linalg.norm(a - b, axis=1).mean() / np.linalg.norm(a[0] - a[3]) * 100)
+    return len(gaps), float(np.mean(gaps)) if gaps else float("nan")
+
+
 def main():
     annotations = json.loads((ROOT / "data" / "annotations" / "points.json").read_text())
     rows = []
@@ -78,6 +91,12 @@ def main():
         writer.writerows(rows)
     for row in rows:
         print(row)
+    other = ROOT / "data" / "annotations" / "points_b.json"
+    if other.exists():
+        frames, gap = annotator_gap(annotations, json.loads(other.read_text()))
+        if frames:
+            (out.parent / "annotators.csv").write_text(f"frames,gap_percent\n{frames},{gap}\n", encoding="utf-8")
+            print(f"gap between annotators: {gap:.2f} % over {frames} frames")
 
 
 if __name__ == "__main__":

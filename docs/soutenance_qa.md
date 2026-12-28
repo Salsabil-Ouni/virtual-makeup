@@ -11,7 +11,13 @@ sourcils, exécution sur CPU, mode vidéo, pose de la tête et expressions fourn
 n'avons ni les données annotées à 478 points ni un besoin démontré. La comparaison chiffrée
 justifie le choix. (cahier des charges, 4.2)
 
-**À quoi sert Haar + LBF ?** De référence classique pour mesurer ce qu'apporte le modèle retenu.
+**À quoi sert Haar + LBF ?** De référence classique pour mesurer ce qu'apporte le modèle retenu : sur
+les mêmes images, il perd tous les visages en très faible lumière et tremble deux fois plus.
+(`scripts/evaluate_models.py`, rapport 6.2)
+
+**Cette comparaison prouve-t-elle que MediaPipe est plus précis ?** Non : sans annotation, chaque modèle
+est comparé à lui-même. Elle montre la robustesse et la constance ; la précision vient de la NME sur les
+images annotées.
 
 **Pourquoi un second modèle (segmentation) ?** Les points du visage sont prédits même quand le
 visage est caché : sans segmentation, le rouge à lèvres est peint sur la main. (`makeup/segmentation.py`)
@@ -53,7 +59,7 @@ chaque pixel est moyenné dans le temps, avec un seuil pour apparaître et un pl
 
 **Tête tournée ?** Le rapport des distances nez-bords atténue le côté caché. (`side_visibility`)
 
-**La segmentation prend 120 à 250 ms, comment est-ce en temps réel ?** Elle tourne dans un fil séparé ;
+**La segmentation prend 100 à 300 ms, comment est-ce en temps réel ?** Elle tourne dans un fil séparé ;
 son dernier masque est déplacé par une transformation de similitude estimée sur les points
 rigides. Limite : une main qui arrive n'est prise en compte qu'après ce délai.
 

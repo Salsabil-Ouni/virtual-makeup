@@ -1,0 +1,3 @@
+model,images,detection_rate,deviation_percent,jitter_percent,median_ms,found low light,found very low light,found overexposed,found blur,found sensor noise,found low resolution,found rotated 20 deg,found lower face covered
+MediaPipe Face Landmarker,2192,1.0,0.43133745601237483,0.6222998473398011,11.860900000101537,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0
+Haar + LBF,2192,0.9904197080291971,0.7983137478582683,1.2959733026202866,13.701450000098703,1.0,0.0,1.0,1.0,1.0,1.0,1.0,0.75

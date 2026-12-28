@@ -1,12 +1,13 @@
 """Engine and web server, driven with a synthetic video."""
 import io
+import json
 import time
 
 import cv2
 import numpy as np
 import pytest
 
-from studio.engine import Studio, export_video
+from studio.engine import Studio, export_video, preview_size
 from studio.server import create_app
 from tests.synthetic import canonical_points, drawn_face
 
@@ -82,6 +83,33 @@ def test_video_is_processed_and_controls_apply(client, video):
     assert client.get("/api/gallery").get_json()
     assert client.get("/api/report.json").get_json()["frames"] > 0
     assert client.get("/api/report.csv").data.startswith(b"time,face")
+
+
+def test_clip_is_filmed_untouched_at_its_real_rate(video, tmp_path):
+    studio = Studio(export_dir=tmp_path / "exports", data_dir=tmp_path / "raw", occlusion=False)
+    try:
+        with studio.lock:  # a file stands in for the webcam
+            studio._start(cv2.VideoCapture(str(video)), "camera", None)
+        time.sleep(0.3)
+        with studio.lock:
+            studio.capture.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            studio.toggle_sample("still face", "test", True)
+        time.sleep(1.5)  # the file ends, which saves the clip
+        clip = next((tmp_path / "raw" / "test").glob("*.mp4"))
+        meta = json.loads(clip.with_suffix(".json").read_text(encoding="utf-8"))
+        capture = cv2.VideoCapture(str(clip))
+        ok, frame = capture.read()
+        assert ok and frame.shape == (480, 640, 3) and meta["frames"] == 45
+        assert abs(capture.get(cv2.CAP_PROP_FPS) - meta["fps"]) < 0.5
+        capture.release()
+    finally:
+        studio.close()
+
+
+def test_preview_is_limited_on_its_longest_side():
+    assert preview_size(np.zeros((1920, 1080, 3), np.uint8)).shape[:2] == (960, 540)
+    assert preview_size(np.zeros((720, 1280, 3), np.uint8)).shape[:2] == (540, 960)
+    assert preview_size(np.zeros((480, 640, 3), np.uint8)).shape[:2] == (480, 640)
 
 
 def test_full_quality_export(video, tmp_path):

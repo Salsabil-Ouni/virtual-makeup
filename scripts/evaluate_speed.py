@@ -25,7 +25,7 @@ from makeup.looks import PRESETS  # noqa: E402
 from makeup.render import apply_look  # noqa: E402
 from makeup.segmentation import SkinSegmenter  # noqa: E402
 from makeup.tracker import FaceTracker  # noqa: E402
-from studio.engine import MAX_WIDTH  # noqa: E402
+from studio.engine import preview_size  # noqa: E402
 
 
 def main():
@@ -52,9 +52,7 @@ def main():
         if len(frames) == 1:  # a still image: repeat it to get stable timings
             frames *= args.per_video
         for frame in frames:
-            if frame.shape[1] > MAX_WIDTH:
-                frame = cv2.resize(frame, None, fx=MAX_WIDTH / frame.shape[1], fy=MAX_WIDTH / frame.shape[1],
-                                   interpolation=cv2.INTER_AREA)
+            frame = preview_size(frame)
             count += 1
             faces = timed("tracking", tracker.process, frame, count * 33)
             if not faces:

@@ -6,6 +6,7 @@ models/*.tflite
 models/*.yaml
 data/raw/
 data/annotations/
+data/eval/
 results/exports/
 results/uploads/
 *.mp4

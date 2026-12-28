@@ -19,6 +19,22 @@ Moving copies of 4 still face images; percent of the eye distance.
 
 ![Distance to the true position](figures/benchmark_error.png)
 
+## Model comparison without annotations
+
+Six eye and mouth points, 2192 degraded or moving images, identical for both models. Each model is compared with its own answer on the clean image: this measures robustness and consistency, not precision.
+
+| Model | Face found | Deviation % | Jitter % | ms / image |
+|---|---|---|---|---|
+| MediaPipe Face Landmarker | 100.0% | 0.43 | 0.62 | 11.9 |
+| Haar + LBF | 99.0% | 0.80 | 1.30 | 13.7 |
+
+Face found, by condition:
+
+| Model | low light | very low light | overexposed | blur | sensor noise | low resolution | rotated 20 deg | lower face covered |
+|---|---|---|---|---|---|---|---|---|
+| MediaPipe Face Landmarker | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+| Haar + LBF | 100% | 0% | 100% | 100% | 100% | 100% | 100% | 75% |
+
 ## Robustness to degraded images
 
 | Condition | Face found | Landmark deviation % |
@@ -54,22 +70,22 @@ Object of known outline pasted over the mouth and a cheek, 4 images each.
 
 ## Speed
 
-Median face width 329 px. Processor: Intel64 Family 6 Model 141 Stepping 1, GenuineIntel.
+Median face width 469 px. Processor: Intel64 Family 6 Model 141 Stepping 1, GenuineIntel.
 
 | Stage | Median ms | P90 ms |
 |---|---|---|
-| tracking | 31.1 | 41.5 |
-| segmentation (background thread) | 282.0 | 338.7 |
-| effect: acne remover | 28.8 | 40.5 |
-| effect: foundation | 18.4 | 26.5 |
-| effect: contour | 7.6 | 11.5 |
-| effect: blush | 3.0 | 5.2 |
-| effect: highlight | 7.7 | 13.4 |
-| effect: eyebrows | 2.2 | 4.7 |
-| effect: eyeshadow | 2.5 | 5.0 |
-| effect: glitter | 10.0 | 14.6 |
-| effect: eyeliner | 3.4 | 5.8 |
-| effect: lashes | 6.0 | 9.1 |
-| effect: lipstick | 2.5 | 5.0 |
-| look: Natural | 61.4 | 82.6 |
-| look: Evening | 83.9 | 106.9 |
+| tracking | 12.8 | 16.4 |
+| segmentation (background thread) | 115.6 | 130.3 |
+| effect: acne remover | 15.6 | 23.5 |
+| effect: foundation | 8.2 | 15.1 |
+| effect: contour | 4.4 | 7.7 |
+| effect: blush | 2.0 | 3.1 |
+| effect: highlight | 5.7 | 9.7 |
+| effect: eyebrows | 1.4 | 2.2 |
+| effect: eyeshadow | 1.6 | 2.6 |
+| effect: glitter | 4.7 | 7.8 |
+| effect: eyeliner | 1.9 | 2.8 |
+| effect: lashes | 3.0 | 4.9 |
+| effect: lipstick | 1.9 | 2.9 |
+| look: Natural | 33.3 | 45.6 |
+| look: Evening | 44.5 | 62.8 |

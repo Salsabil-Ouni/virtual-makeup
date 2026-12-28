@@ -2,8 +2,8 @@
 
     python scripts/run_evaluation.py --videos "data/raw/test/*.mp4"
 
---faces (glob of face images) feeds the ground-truth benchmark, and
---occluder (transparent PNG) the occlusion test. --report-only rebuilds the
+--faces (glob of face images) feeds the ground-truth benchmark and the model
+comparison, and --occluder (transparent PNG) the occlusion test. --report-only rebuilds the
 report from the CSV files already in results/.
 """
 import argparse
@@ -89,6 +89,19 @@ def report():
                        {n: [float(value[n, m]["error"]) for m in motions] for n in ("none", "built_in", "rigid_shape")},
                        "error (% of eye distance)", "Distance to the true position")]
 
+    rows = read("models.csv")
+    if rows:
+        conditions = [k for k in rows[0] if k.startswith("found ")]
+        parts += ["", "## Model comparison without annotations", "",
+                  f"Six eye and mouth points, {rows[0]['images']} degraded or moving images, identical for both models. "
+                  "Each model is compared with its own answer on the clean image: this measures robustness and "
+                  "consistency, not precision.", "",
+                  table(rows, [("Model", "model", None), ("Face found", "detection_rate", "{:.1%}"),
+                               ("Deviation %", "deviation_percent", "{:.2f}"), ("Jitter %", "jitter_percent", "{:.2f}"),
+                               ("ms / image", "median_ms", "{:.1f}")]), "",
+                  "Face found, by condition:", "",
+                  table(rows, [("Model", "model", None)] + [(c[6:], c, "{:.0%}") for c in conditions])]
+
     rows = read("stability.csv")
     if rows:
         names = list(dict.fromkeys(r["filter"] for r in rows))
@@ -107,6 +120,11 @@ def report():
                   table(rows, [("Model", "model", None), ("Frames", "frames", None), ("Missed", "missed", None),
                                ("NME %", "nme_percent", "{:.2f}"), ("NME P90 %", "nme_p90_percent", "{:.2f}"),
                                ("ms / image", "median_ms", "{:.1f}")])]
+
+    rows = read("annotators.csv")
+    if rows:
+        parts += ["", f"Gap between the two annotators: {float(rows[0]['gap_percent']):.2f} % "
+                      f"over {rows[0]['frames']} frames."]
 
     rows = read("robustness.csv")
     if rows:
@@ -152,6 +170,7 @@ def main():
     if not args.report_only:
         if args.faces:
             run("benchmark_synthetic.py", "--faces", args.faces)
+            run("evaluate_models.py", args.faces)
         videos = args.videos if args.videos and glob.glob(args.videos) else None
         inputs = videos or args.faces
         if videos:

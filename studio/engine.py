@@ -20,7 +20,8 @@ from makeup.smoothing import DEFAULT_FILTER, FILTERS
 from makeup.transfer import look_from_image
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_WIDTH = 960  # live preview; the video export keeps the full resolution
+MAX_SIDE = 960  # longest side of the live preview; the video export keeps the full resolution
+SAMPLE_SECONDS = 30  # a test clip stops by itself (the protocol asks for 10 to 15 s)
 SCENARIOS = ["still face", "turn left and right", "tilt and nod", "move closer and farther", "talk and smile",
              "hand over face", "low light", "glasses", "two faces", "free movement"]
 
@@ -260,12 +261,9 @@ class Studio:
             self.capture.release()
             self.capture = None
             return 0.02
-        if frame.shape[1] > MAX_WIDTH:
-            frame = cv2.resize(frame, None, fx=MAX_WIDTH / frame.shape[1], fy=MAX_WIDTH / frame.shape[1],
-                               interpolation=cv2.INTER_AREA)
         if self.sample is not None:
-            self.sample["writer"].write(frame)
-            self.sample["frames"] += 1
+            return self._film(frame, began)
+        frame = preview_size(frame)
         if self.source == "camera" and self.settings["mirror"]:
             frame = cv2.flip(frame, 1)
 
@@ -290,6 +288,21 @@ class Studio:
         self._last_tick = now
         if self.source == "video":  # never faster than the file
             return max(0.002, self.video_start + self.video_index / self.video_fps - now)
+        return 0.002
+
+    def _film(self, frame, began):
+        """Keep the untouched camera image for a test clip.
+
+        Tracking and makeup are suspended meanwhile, so the clip is filmed at the
+        camera's own frame rate and not at the speed of the processing."""
+        self.sample["images"].append(cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 95])[1])
+        shown = preview_size(frame)
+        if self.settings["mirror"]:
+            shown = cv2.flip(shown, 1)
+        self.faces, self.state, self._last_tick = [], {}, None
+        self._publish(shown, shown)
+        if began - self.sample["start"] >= SAMPLE_SECONDS:
+            self.toggle_sample()
         return 0.002
 
     def _gestures(self):
@@ -385,9 +398,21 @@ class Studio:
         with self.lock:
             if self.sample is not None:
                 sample, self.sample = self.sample, None
-                sample["writer"].release()
-                sample["meta"].update(frames=sample["frames"],
-                                      duration_s=round(time.monotonic() - sample["start"], 1))
+                images, duration = sample["images"], time.monotonic() - sample["start"]
+                if not images:
+                    self.message = "Nothing was filmed"
+                    return False
+                # The real rate is only known now; the file must play at that speed.
+                fps = float(np.clip(round(len(images) / max(duration, 1e-3), 1), 1, 60))  # mp4v limits
+                h, w = cv2.imdecode(images[0], cv2.IMREAD_COLOR).shape[:2]
+                writer = cv2.VideoWriter(str(sample["path"]), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+                if not writer.isOpened():
+                    raise ValueError("Could not create the video file.")
+                for image in images:
+                    writer.write(cv2.imdecode(image, cv2.IMREAD_COLOR))
+                writer.release()
+                sample["meta"].update(width=w, height=h, fps=round(fps, 1), frames=len(images),
+                                      duration_s=round(duration, 1))
                 sample["path"].with_suffix(".json").write_text(json.dumps(sample["meta"], indent=2), encoding="utf-8")
                 self.message = f"Saved {sample['path'].name}"
                 return False
@@ -398,12 +423,9 @@ class Studio:
             if not consent:
                 raise ValueError("Every filmed person must agree first.")
             path = self._new_path(self.data_dir / split, scenario.replace(" ", "_"), ".mp4")
-            writer, fps = self._writer(path, self.original)
-            h, w = self.original.shape[:2]
             meta = {"scenario": scenario, "split": split, "consent": True, "date": time.strftime("%Y-%m-%d %H:%M"),
-                    "width": w, "height": h, "fps": round(fps, 1), "computer": platform.platform(),
-                    "source": "webcam, filmed by the project team"}
-            self.sample = {"writer": writer, "path": path, "meta": meta, "frames": 0, "start": time.monotonic()}
+                    "computer": platform.platform(), "source": "webcam, filmed by the project team"}
+            self.sample = {"path": path, "meta": meta, "images": [], "start": time.monotonic()}
             self.message = f"Recording {scenario} ({split})"
             return True
 
@@ -464,6 +486,12 @@ class Studio:
         self._worker.join(timeout=5)
         self.stop()
         self.pipeline.close()
+
+
+def preview_size(frame):
+    """Shrink a large image so that the preview stays fluid, portrait or landscape."""
+    scale = MAX_SIDE / max(frame.shape[:2])
+    return frame if scale >= 1 else cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
 
 
 def export_video(source, target, look, filter_name=DEFAULT_FILTER, occlusion=True, progress=None):

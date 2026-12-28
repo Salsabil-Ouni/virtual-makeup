@@ -3,6 +3,7 @@ import time
 
 import cv2
 
+from .landmarks import FACE_TOP
 from .looks import PRESETS
 from .render import apply_look
 from .smoothing import DEFAULT_FILTER
@@ -64,6 +65,9 @@ class MakeupPipeline:
                 for x, y in face.points.astype(int):
                     if 0 <= y < output.shape[0] - 1 and 0 <= x < output.shape[1] - 1:
                         output[y:y + 2, x:x + 2] = (0, 255, 0)
+                x, y = face.points[FACE_TOP].astype(int)  # the identifier that follows this face
+                cv2.putText(output, f"face {face.id}", (int(x) - 25, max(int(y) - 12, 14)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2, cv2.LINE_AA)
         self.timings["render"] = (time.perf_counter() - start) * 1000
         return output
 

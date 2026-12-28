@@ -50,6 +50,15 @@ python -m pytest -q
 ```
 
 ## Reproduire les évaluations
+Résultats du dépôt (images publiques, reconstruites localement) :
+```
+python scripts/prepare_eval_images.py
+python scripts/run_evaluation.py --faces "data/eval/test/*.png" --occluder data/eval/hand.png
+```
+Les paramètres des filtres ont été réglés sur les deux autres visages :
+`python scripts/benchmark_synthetic.py --tune --faces "data/eval/tune/*.png"`.
+
+Résultats sur les vidéos filmées :
 Protocole de tournage : `docs/protocole_donnees.md`. Vidéos de test dans `data/raw/test/`.
 ```
 python scripts/annotate.py "data/raw/test/*.mp4" --per-video 8
@@ -59,6 +68,7 @@ Le bilan est écrit dans `results/RESULTS.md`, les graphiques dans `results/figu
 
 | Script | Mesure |
 |---|---|
+| `evaluate_models.py` | MediaPipe contre Haar + LBF sans annotation : détection, constance, temps |
 | `benchmark_synthetic.py` | erreur et tremblement de chaque stabilisateur, vérité terrain exacte |
 | `evaluate_stability.py` | tremblement et retard sur vos vidéos |
 | `evaluate_accuracy.py` | NME sur images annotées, contre Haar + LBF |
@@ -83,7 +93,9 @@ quitte l'ordinateur. Les vidéos filmées et les annotations ne sont pas publié
 
 ## Modèles et licences
 MediaPipe Face Landmarker et segmentation selfie multiclasse (Google, Apache 2.0) ; modèle LBF
-(référence de comparaison) ; les modèles sont téléchargés, pas versionnés.
+(référence de comparaison, fichier publié par GSOC2017/kurnianggoro pour OpenCV) ; les modèles sont
+téléchargés, pas versionnés. Images d'évaluation : StyleGAN (NVIDIA, CC BY-NC 4.0) et image d'exemple
+MediaPipe (Google), non redistribuées.
 
 ## Contributions
 | Membre | Contributions |

@@ -17,6 +17,35 @@ que le visage bouge, parle et tourne. Les objectifs, et la façon de les vérifi
 | Fonctionner sur un portable, sans Internet | temps par étape |
 | Dépasser l'affichage de points | alertes, gestes, indicateurs, rapport, teinte |
 
+### 1.1 Fonctionnalités
+- **Entrées** : webcam ou fichier vidéo (mp4, avi, mov, mkv, webm), jusqu'à deux visages.
+- **Maquillage** : 11 effets réglables (teinte, intensité, style), 4 looks, palettes, copie d'un look
+  depuis une photo, recherche de teinte de fond de teint.
+- **Résultats du suivi affichés** : points du visage et identifiant de chaque personne (sur demande),
+  comparaison avant/après, pose de la tête, taux de détection, réduction du tremblement, événements.
+- **Logique applicative** : alertes, gestes mains libres, rapport de session JSON et CSV.
+- **Sorties** : photo, enregistrement, export de la vidéo en pleine résolution.
+
+### 1.2 Scénarios de test
+| Scénario | Ce que l'on attend | Vidéos dev / test |
+|---|---|---|
+| visage immobile | maquillage sans tremblement | 1 / 2 |
+| rotation jusqu'à environ 45° | effets en place, côté caché atténué | 1 / 2 |
+| pencher et hocher la tête | effets qui suivent sans retard | 1 / 1 |
+| de très près à environ 1,5 m | effets à l'échelle, alertes de distance | 0 / 1 |
+| parler, sourire, bouche ouverte, cligner | dents et yeux jamais peints | 1 / 2 |
+| main devant le visage | main non maquillée | 1 / 2 |
+| pièce sombre | visage suivi, alerte de lumière | 0 / 2 |
+| lunettes | montures épargnées autant que possible | 0 / 1 |
+| deux personnes | deux identifiants stables | 0 / 1 |
+| usage libre | comportement d'ensemble | 0 / 2 |
+
+### 1.3 Faisabilité technique
+Tout s'exécute en Python sur un ordinateur portable sans GPU utilisé (i7-11800H), sans connexion une
+fois les modèles téléchargés (points du visage 4 Mo, segmentation 16 Mo ; le modèle de comparaison LBF,
+56 Mo, ne sert qu'à l'évaluation). Aucun entraînement n'est nécessaire. Les risques identifiés au
+départ étaient la vitesse sur CPU (6.6) et les occlusions (6.3).
+
 ## 2. État de l'art et choix
 
 ### 2.1 Modèles de points faciaux
@@ -31,6 +60,8 @@ Un rendu de maquillage a besoin de contours fermés et denses (lèvre supérieur
 paupières) et de zones sans relief (joues, front) : parmi ces solutions, seul le maillage dense les
 fournit. **Haar + LBF** est conservé comme référence chiffrée. **Aucun fine-tuning** : les points
 nécessaires sont déjà prédits, et nous n'avons ni données annotées à 478 points ni besoin démontré.
+
+La comparaison chiffrée des deux solutions exécutables ici est donnée en 6.2.
 
 ### 2.2 Occlusions
 Le maillage est complet même quand le visage est caché. Nous ajoutons donc la segmentation selfie
@@ -93,7 +124,7 @@ bruts, et le lissage est le nôtre (le lissage interne est comparé en 6.1). Les
 plus proche ; une piste est supprimée après 5 images sans détection et son filtre redémarre.
 
 ### 4.3 Occlusion en temps réel
-La segmentation (0,12 à 0,25 s sur CPU selon la charge) tourne dans un fil séparé. Le dernier masque est replacé
+La segmentation (0,1 à 0,3 s sur CPU selon la charge) tourne dans un fil séparé. Le dernier masque est replacé
 sur l'image courante par la similitude estimée sur des points rigides (coins des yeux, nez, bords du
 visage). Le masque suit donc la tête ; un objet qui arrive n'est pris en compte qu'à la segmentation
 suivante. En export et en évaluation, la segmentation est synchrone.
@@ -131,14 +162,24 @@ Aucun entraînement : les données servent au réglage et à l'évaluation.
 - **Vidéos du binôme** : **[À COMPLÉTER : nombre, durée, résolution, appareil, lumière, personnes]**,
   selon `protocole_donnees.md`, avec `consentement.md` signé. Séparation dev / test.
 - **Annotations** : 6 points par image (coins des yeux et de la bouche).
-- **Visages de réglage et de mesure** : images de personnes fictives générées par StyleGAN
-  (illustration publiée par NVIDIA, licence CC BY-NC 4.0), non redistribuées dans le dépôt. Deux
-  visages servent au réglage, quatre autres à la mesure.
+- **Visages de réglage et de mesure** : personnes fictives générées par StyleGAN, découpées dans
+  l'illustration publiée par NVIDIA (<https://github.com/NVlabs/stylegan>, licence CC BY-NC 4.0).
+  Deux visages servent au réglage, quatre autres à la mesure. Vignettes de 256 px agrandies à 768 px,
+  de face et bien éclairées : elles ne représentent pas la diversité des poses et des conditions
+  réelles, d'où l'évaluation sur nos vidéos.
+- **Main (occlusion)** : découpée dans l'image d'exemple `woman_hands.jpg` distribuée par Google avec
+  MediaPipe.
+- Ces images ne sont pas redistribuées : `python scripts/prepare_eval_images.py` les reconstruit.
 
 Les vidéos et annotations ne sont pas publiées. Le serveur n'écoute qu'en local.
 
 ## 6. Résultats
 Mesures sur quatre visages de synthèse qui n'ont pas servi au réglage, processeur i7-11800H.
+Pour les refaire :
+```
+python scripts/prepare_eval_images.py
+python scripts/run_evaluation.py --faces "data/eval/test/*.png" --occluder data/eval/hand.png
+```
 
 ### 6.1 Stabilisation, vérité terrain exacte (% de la distance entre les yeux)
 | Méthode | Erreur moyenne | Tremblement moyen | Tremblement à l'arrêt | Erreur en mouvement rapide |
@@ -161,7 +202,21 @@ Protocole : une image fixe est déplacée par un mouvement connu (immobile, lent
 zoom et inclinaison, parole simulée) avec bruit de capteur. **Ce test ne couvre ni la rotation 3D ni
 les vraies expressions** : il complète, sans la remplacer, l'évaluation sur vidéos.
 
-### 6.2 Occlusion
+### 6.2 Comparaison des modèles
+Six points communs (coins des yeux et de la bouche), 2 192 images dégradées ou en mouvement, identiques
+pour les deux modèles. Chaque modèle est comparé à sa propre réponse sur l'image nette.
+
+| Modèle | Visage trouvé | Écart (%) | Tremblement (%) | ms / image |
+|---|---|---|---|---|
+| **MediaPipe Face Landmarker** | **100 %** | **0,43** | **0,62** | **12** |
+| Haar + LBF | 99,0 % | 0,80 | 1,30 | 14 |
+
+Haar + LBF ne trouve plus aucun visage en très faible lumière et en manque un sur quatre quand le bas
+du visage est caché ; MediaPipe les trouve tous. **Ce test mesure la robustesse et la constance, pas la
+précision** : un modèle peut se tromper de façon constante. La précision (NME) est mesurée sur nos
+images annotées (6.7).
+
+### 6.3 Occlusion
 Un objet de contour connu est collé sur la bouche et une joue ; on compte la part de ses pixels
 modifiés par le look « Evening ».
 
@@ -174,7 +229,7 @@ La main reste le cas difficile : sa couleur est celle de la peau, et près du bo
 elle est prise pour le visage. Le seuil de confiance de la segmentation (0,5 à 0,9) a été choisi sur
 les visages de réglage : un seuil plus strict supprimait aussi du maquillage légitime.
 
-### 6.3 Robustesse
+### 6.4 Robustesse
 | Condition | Visage trouvé | Écart des points (%) |
 |---|---|---|
 | faible lumière / très faible | 100 % | 0,43 / 0,78 |
@@ -188,30 +243,30 @@ les visages de réglage : un seuil plus strict supprimait aussi du maquillage l�
 L'écart est mesuré par rapport aux points trouvés sur l'image non dégradée. Le visage caché est le
 cas le plus défavorable : les points sont devinés.
 
-### 6.4 Copie de look
+### 6.5 Copie de look
 Chacune des 26 teintes est appliquée à 4 visages, puis retrouvée depuis l'image maquillée : teinte
 exacte dans **31 %** des cas, parmi les trois plus proches dans **50 %** (hasard : 4 % et 12 %). La
 couleur extraite reste influencée par la lèvre naturelle et par des teintes voisines : la fonction
 donne une couleur proche, pas une référence de produit.
 
-### 6.5 Vitesse (aperçu en 960 px, visage d'environ 330 px)
+### 6.6 Vitesse (images de 768 px, visage d'environ 470 px, portable peu chargé)
 | Étape | Médiane |
 |---|---|
-| suivi des points | 31 ms |
-| maquillage, look Natural | 61 ms |
-| maquillage, look Evening (les 11 effets) | 84 ms |
-| segmentation (fil séparé, hors boucle) | 280 ms |
+| suivi des points | 13 ms |
+| maquillage, look Natural | 33 ms |
+| maquillage, look Evening (les 11 effets) | 45 ms |
+| segmentation (fil séparé, hors boucle) | 116 ms |
 
-Dans l'application : **7 à 10 images par seconde** selon la charge de la machine. Ces mesures ont été
-prises pendant que d'autres programmes occupaient une partie du processeur ; **[À COMPLÉTER : refaire
-sur une machine au repos]**.
-L'export de fichier garde la pleine résolution. C'est la principale limite pour le direct.
+Dans l'application, sur des vidéos (aperçu limité à 960 px sur le plus grand côté, en paysage comme en
+portrait) : **9 à 14 images par seconde** selon le look. Une vidéo à 30 images par seconde se lit donc
+au ralenti dans l'aperçu ; l'export garde la pleine résolution et la vitesse d'origine. C'est la
+principale limite pour le direct.
 
-### 6.6 Précision et stabilité sur nos vidéos
+### 6.7 Précision et stabilité sur nos vidéos
 **[À COMPLÉTER]** : `python scripts/run_evaluation.py --videos "data/raw/test/*.mp4"`, puis recopier
 les tableaux « Stabilisation on filmed videos » et « Landmark accuracy » de `results/RESULTS.md`.
 
-### 6.7 Analyse des erreurs
+### 6.8 Analyse des erreurs
 **[À COMPLÉTER : une capture par échec, scénario, cause probable, correction envisagée]**
 
 ## 7. Difficultés rencontrées et solutions
@@ -227,6 +282,8 @@ les tableaux « Stabilisation on filmed videos » et « Landmark accuracy » de 
 | Enlumineur en bande, cils réguliers | dégradé elliptique, variation aléatoire fixe |
 | Anti-imperfections qui clignote (44 % des pixels corrigés changeaient d'état à chaque image) | recherche dans un repère lié au visage, taches mémorisées : 10 % |
 | Eye-liner en trait épais et droit | contour effilé construit sur la paupière, avec sa pointe |
+| Vidéo de téléphone en portrait : 101 ms par image | aperçu limité sur le plus grand côté : 54 ms |
+| Clips d'évaluation filmés à la vitesse du traitement | maquillage suspendu pendant la prise : cadence de la caméra |
 
 ## 8. Limites et perspectives
 - Une main rapide est maquillée pendant le court délai de segmentation.
@@ -235,7 +292,7 @@ les tableaux « Stabilisation on filmed videos » et « Landmark accuracy » de 
 - Les couleurs dépendent de la caméra et de l'éclairage ; les teintes sont génériques.
 - L'association par centre peut échouer si deux personnes se croisent.
 - MediaPipe en Python sous Windows n'utilise pas le GPU.
-- 7 à 10 images par seconde en direct avec tous les effets : suivi et rendu se font l'un après
+- 9 à 14 images par seconde en direct : suivi et rendu se font l'un après
   l'autre sur le CPU ; les exécuter en parallèle est la première amélioration à faire.
 - Perspectives : exécution GPU ou navigateur (MediaPipe Web), modèle de segmentation plus rapide,
   gamme de teintes d'une marque réelle, étude utilisateur.

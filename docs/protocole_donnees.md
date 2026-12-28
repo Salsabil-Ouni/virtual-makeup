@@ -32,8 +32,13 @@ python scripts/annotate.py "data/raw/test/*.mp4" --per-video 8
 python scripts/run_evaluation.py --videos "data/raw/test/*.mp4"
 ```
 L'annotation consiste à cliquer 6 points par image (coins des yeux puis de la bouche), dans l'ordre
-affiché. Il faut viser environ 100 images. Les deux membres peuvent annoter 20 images communes, sans
-se consulter : l'écart entre leurs clics mesure la précision de la vérité terrain.
+affiché. Il faut viser environ 100 images.
+
+**Contrôle des annotations.** Le second membre annote au moins 20 des mêmes images, sans se consulter,
+dans un autre fichier ; l'évaluation mesure alors l'écart entre les deux personnes :
+```
+python scripts/annotate.py "data/raw/test/*.mp4" --per-video 8 --out data/annotations/points_b.json
+```
 
 ## Analyse des erreurs à rédiger
 Pour chaque échec observé (visage perdu, maquillage décalé, maquillage sur un objet, scintillement) :

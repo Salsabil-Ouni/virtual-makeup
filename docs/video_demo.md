@@ -14,4 +14,7 @@ Enregistrer l'écran avec Windows : `Win + Alt + R` (Xbox Game Bar), ou OBS.
 | 2:30 | Insights : position de la tête, événements, rapport | Logique métier |
 | 2:45 | Ouvrir une vidéo jamais vue, exporter | Généralisation, sans modifier le code |
 
+Remettre la vidéo à l'enseignante par Google Classroom (fichier joint ou lien à accès restreint), pas
+en publication publique : c'est ce que prévoit le consentement.
+
 Terminer par les chiffres principaux de `results/RESULTS.md` et les limites.

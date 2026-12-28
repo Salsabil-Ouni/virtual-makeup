@@ -97,6 +97,12 @@ def main():
         "Sans trembler, sans retard, sans peindre les mains ni les cheveux",
         "Sur un ordinateur portable, sans envoyer d'images sur Internet"])
 
+    deck.bullets("Objectifs et scénarios de test", [
+        "Effets précis et stables : immobile, rotation, inclinaison, distance",
+        "Dents, yeux, mains et cheveux non maquillés : parole, sourire, main devant le visage",
+        "Conditions difficiles : faible lumière, lunettes, deux personnes",
+        "Faisabilité : Python sur un portable, sans GPU, sans Internet, sans entraînement"])
+
     slide = deck.slide("Étude comparative")
     deck.table(slide, [["Solution", "Points", "Atout", "Limite"],
                        ["MediaPipe Face Landmarker (retenu)", "478", "dense, CPU, mode vidéo", "prédit aussi les zones cachées"],
@@ -119,6 +125,22 @@ def main():
     images = sorted((ROOT / "docs" / "images").glob("*.png"))
     if images:
         deck.picture(slide, images[0], 7.3, 1.6, 5.5)
+
+    rows = read("models.csv")
+    if rows:
+        slide = deck.slide("Comparaison chiffrée des modèles")
+        deck.table(slide, [["Modèle", "Visage trouvé", "Très faible lumière", "Écart %", "Tremblement %", "ms / image"]] +
+                   [[r["model"], f"{float(r['detection_rate']):.1%}", f"{float(r['found very low light']):.0%}",
+                     f"{float(r['deviation_percent']):.2f}", f"{float(r['jitter_percent']):.2f}",
+                     f"{float(r['median_ms']):.0f}"] for r in rows], 0.8, 1.8, 11.8, 16)
+        deck.text(slide, f"{rows[0]['images']} images identiques pour les deux modèles, 6 points communs. "
+                  "Mesure la robustesse et la constance, pas la précision.", 0.8, 3.6, 11.8, 0.6, size=14)
+
+    deck.bullets("Données et vie privée", [
+        "Aucun entraînement : les données servent au réglage et à l'évaluation",
+        "Visages fictifs StyleGAN (CC BY-NC 4.0) : 2 pour le réglage, 4 pour la mesure",
+        "Nos vidéos : consentement signé, séparation dev / test, jamais publiées",
+        "Annotations : 6 points par image, contrôle par un second annotateur"])
 
     rows = read("synthetic_benchmark.csv")
     if rows:
@@ -149,6 +171,23 @@ def main():
                    [[CONDITION_NAMES.get(r["condition"], r["condition"]), f"{float(r['detection_rate']):.0%}", f"{float(r['deviation_percent']):.2f}"]
                     for r in rows], 2, 1.4, 9.3)
 
+    rows = read("speed.csv")
+    if rows:
+        wanted = {"tracking": "suivi des points", "look: Natural": "maquillage, look Natural",
+                  "look: Evening": "maquillage, look Evening", "segmentation (background thread)": "segmentation (fil séparé)"}
+        slide = deck.slide("Vitesse sur CPU")
+        deck.table(slide, [["Étape", "Médiane (ms)", "P90 (ms)"]] +
+                   [[wanted[r["stage"]], f"{float(r['median_ms']):.0f}", f"{float(r['p90_ms']):.0f}"]
+                    for r in rows if r["stage"] in wanted], 2.5, 1.8, 8, 16)
+
+    rows = read("transfer.csv")
+    if rows:
+        deck.bullets("Copie de look", [
+            f"{rows[0]['shades']} teintes retrouvées depuis une image maquillée, {rows[0]['trials']} essais",
+            f"Teinte exacte : {float(rows[0]['top1_accuracy']):.0%} ; parmi les trois plus proches : "
+            f"{float(rows[0]['top3_accuracy']):.0%}",
+            "Donne une couleur proche, pas une référence de produit"])
+
     accuracy = read("accuracy.csv")
     slide = deck.slide("Précision sur nos vidéos annotées")
     if accuracy:
@@ -160,7 +199,7 @@ def main():
 
     deck.bullets("Difficultés et solutions", [
         "Le détecteur « voit » le visage à travers la main : ajout d'une segmentation",
-        "Segmentation trop lente (≈ 120 à 250 ms) : fil séparé et masque déplacé avec le suivi",
+        "Segmentation trop lente (≈ 100 à 300 ms) : fil séparé et masque déplacé avec le suivi",
         "Front non couvert : contour relevé vers la racine des cheveux",
         "Le lissage interne du modèle retarde les points : remplacé par le nôtre, réglé sur vérité terrain",
         "Cils et enlumineur artificiels : variation aléatoire fixe et dégradés doux"])
