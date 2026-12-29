@@ -1,8 +1,8 @@
 """Application logic fed by the tracking results.
 
 Turns landmarks, head pose, expressions and the occlusion map into guidance
-(alerts), events (gestures, blinks, face lost), indicators (stability,
-detection rate) and a trajectory of the head.
+(alerts), events (gestures, blinks, face lost), indicators (detection rate,
+occlusion) and a trajectory of the head.
 """
 from collections import Counter, deque
 
@@ -50,23 +50,10 @@ class Insights:
         self.wink = Gesture(hold=0.25, cooldown=1.5)
         self._eyes_closed = False
         self._had_face = False
-        self._history = deque(maxlen=3)  # (raw, smoothed) points
-        self.shake = {"raw": 0.0, "smooth": 0.0}
 
     def _event(self, t, name):
         self.counts[name] += 1
         self.events.append({"time": round(t, 1), "name": name})
-
-    def _stability(self, face):
-        """Running frame-to-frame acceleration, before and after filtering."""
-        self._history.append((face.raw, face.points.copy()))
-        if len(self._history) < 3:
-            return
-        width = max(face_width(face.points), 1.0)
-        for i, key in enumerate(("raw", "smooth")):
-            a, b, c = (entry[i] for entry in self._history)
-            value = float(np.linalg.norm(c - 2 * b + a, axis=1).mean() / width * 100)
-            self.shake[key] = 0.95 * self.shake[key] + 0.05 * value if self.shake[key] else value
 
     def update(self, faces, frame, paintable, t):
         """Process one frame; returns the state shown by the interface.
@@ -79,7 +66,6 @@ class Insights:
             if self._had_face:
                 self._event(t, "face lost")
             self._had_face = False
-            self._history.clear()
             state["alerts"].append("No face detected: face the camera in good light")
             self.rows.append({"time": round(t, 3), "face": 0})
             return self._summary(state)
@@ -134,7 +120,6 @@ class Insights:
             self._event(t, "wink")
             state["gestures"].append("wink")
 
-        self._stability(face)
         nose = points[1] / (w, h)
         self.rows.append({"time": round(t, 3), "face": 1, "yaw": round(yaw, 1), "pitch": round(pitch, 1),
                           "roll": round(roll, 1), "light": round(light), "size": round(size, 3),
@@ -142,10 +127,8 @@ class Insights:
         return self._summary(state)
 
     def _summary(self, state):
-        raw, smooth = self.shake["raw"], self.shake["smooth"]
         state.update(
             detection_rate=round(self.tracked_frames / self.frames, 3) if self.frames else 0.0,
-            shake_reduction=round(max(0.0, 1 - smooth / raw), 2) if raw else 0.0,
             counts={k: self.counts[k] for k in ("blink", "smile", "wink", "face lost")},
             events=list(self.events)[-6:][::-1])
         return state

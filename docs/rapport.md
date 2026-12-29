@@ -22,7 +22,7 @@ que le visage bouge, parle et tourne. Les objectifs, et la façon de les vérifi
 - **Maquillage** : 11 effets réglables (teinte, intensité, style), 4 looks, palettes, copie d'un look
   depuis une photo, recherche de teinte de fond de teint.
 - **Résultats du suivi affichés** : points du visage et identifiant de chaque personne (sur demande),
-  comparaison avant/après, pose de la tête, taux de détection, réduction du tremblement, événements.
+  comparaison avant/après, pose de la tête, taux de détection, part du visage cachée, événements.
 - **Logique applicative** : alertes, gestes mains libres, rapport de session JSON et CSV.
 - **Sorties** : photo, enregistrement, export de la vidéo en pleine résolution.
 
@@ -153,7 +153,6 @@ des paupières et des joues d'une photo ; la photo n'est pas enregistrée.
 | Alertes | tête tournée ou inclinée, trop loin, trop près, image sombre, visage couvert ou perdu |
 | Clignement, sourire, clin d'œil | scores d'expression maintenus, avec délai de réarmement |
 | Trajectoire | position du nez image par image, dans le rapport CSV |
-| Réduction du tremblement | accélération des points affichés contre celle des points bruts |
 | Rapport de session | détection, occlusion, comptages, événements datés (JSON, CSV) |
 
 ## 5. Données et vie privée

@@ -21,7 +21,7 @@ photos ni les vidéos enregistrées). Désactivables dans les réglages.
 
 **Logique applicative** : alertes de cadrage, lumière et occlusion ; clignements, sourires et clins
 d'œil ; mode mains libres (sourire pour une photo, clin d'œil pour changer de look) ; pose de la
-tête ; position du visage image par image (CSV) ; taux de détection et réduction du tremblement ; rapport JSON/CSV.
+tête ; position du visage image par image (CSV) ; taux de détection ; rapport JSON/CSV.
 
 **Plus** : recherche de teinte de fond de teint (ITA et CIEDE2000), « copier un look » depuis une
 photo, comparaison avant/après, photo, enregistrement, export en pleine qualité, tournage de clips

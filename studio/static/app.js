@@ -334,7 +334,6 @@ function apply(next) {
   label.textContent = !live ? (state.ended ? "Finished" : "Camera off") : state.paused ? "Paused"
     : insight.face ? "Face tracked" : "Searching";
   $("#chip-fps").textContent = live && state.fps ? `${Math.round(state.fps)} fps` : "–";
-  $("#chip-shake").textContent = live && insight.shake_reduction ? `−${Math.round(insight.shake_reduction * 100)}%` : "–";
 
   $("#alerts").replaceChildren(...(live && !state.paused ? insight.alerts || [] : []).map(t => element("span", {}, t)));
   $("#countdown").hidden = !state.countdown;
