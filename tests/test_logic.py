@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from makeup import landmarks as lm
-from makeup.effects import EFFECTS, OPTIONS, STYLES, eyeliner_shape
+from makeup.effects import EFFECTS, OPTIONS, STYLES, eyeliner_shape, scene_light
 from makeup.insights import Insights
 from makeup.looks import LIPSTICK_SHADES, PRESETS
 from makeup.render import apply_look
@@ -232,6 +232,20 @@ def test_warm_light_is_removed_before_reading_colours():
     lip = tuple(np.round(POINTS[14] + (POINTS[17] - POINTS[14]) * 0.6).astype(int)[::-1])
     seen = bgr_to_lab(warm[lip])[2]
     assert bgr_to_lab(neutralise_light(warm, POINTS)[lip])[2] < seen - 6  # less orange
+
+
+def test_lipstick_is_toned_down_only_in_a_dull_picture():
+    frame = drawn_face(POINTS)
+    assert scene_light(frame, POINTS) == pytest.approx((1.0, 0.0))
+    dull = cv2.cvtColor(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    assert scene_light(dull, POINTS)[0] < 0.7
+    gained = []
+    for picture in (frame, dull):
+        made_up = picture.copy()
+        apply_look(made_up, POINTS, {"lipstick": ((47, 37, 164), 0.9)})
+        lip = tuple(np.round(POINTS[14] + (POINTS[17] - POINTS[14]) * 0.6).astype(int)[::-1])
+        gained.append(bgr_to_lab(made_up[lip])[1] - bgr_to_lab(picture[lip])[1])
+    assert gained[1] > 10 and bgr_to_lab(made_up[lip])[1] < 45  # visible, not glowing
 
 
 def test_reference_points_are_consistent():

@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 
-from .effects import EFFECTS
+from .effects import EFFECTS, scene_light
 
 
 def face_region(points, shape, margin=0.25):
@@ -31,11 +31,15 @@ def apply_look(frame, points, look, paintable=None, memory=None):
     original = frame[box]
     work = original.copy()
     local = points - (box[1].start, box[0].start)
+    scene = scene_light(original, local) if "lipstick" in look else (1.0, 0.0)
+    if memory is not None and "lipstick" in look:  # averaged over frames: no colour flicker
+        scene = memory["scene"] = tuple(
+            0.8 * old + 0.2 * new for old, new in zip(memory.get("scene", scene), scene))
     for name, effect in EFFECTS.items():
         if name in look:
             colour, intensity, *style = look[name]
             effect(work, local, colour, intensity, style=style[0] if style else None,
-                   segmented=paintable is not None, memory=memory)
+                   segmented=paintable is not None, memory=memory, scene=scene)
     if paintable is None:
         original[:] = work
     else:

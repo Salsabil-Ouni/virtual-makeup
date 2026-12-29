@@ -21,6 +21,10 @@ STYLES = {
 OPTIONS = {"lipstick": {"matte": 0.0, "gloss": 0.0, "shimmer": 0.0}}
 
 
+SKIN_SPOTS = (151, 199, 36, 266)  # forehead, chin, sides of the nose
+SCENE_CHROMA = 24.0  # Lab colourfulness of skin and lips from which nothing is toned down
+
+
 def _soften(mask, feather):
     """Feather a uint8 mask over about ``feather`` pixels.
 
@@ -33,7 +37,7 @@ def _soften(mask, feather):
     return cv2.stackBlur(mask, (k, k))
 
 
-def _blend(frame, mask, colour, intensity, keep_texture=True):
+def _blend(frame, mask, colour, intensity, keep_texture=True, scene=(1.0, 0.0)):
     """Alpha-blend ``colour`` where ``mask`` (float, full frame) is non-zero.
 
     With ``keep_texture`` only the chroma and part of the lightness change, so
@@ -52,7 +56,12 @@ def _blend(frame, mask, colour, intensity, keep_texture=True):
         target = cv2.cvtColor(np.uint8([[colour]]), cv2.COLOR_BGR2LAB)[0, 0].astype(np.float32)
         inside = (mask > 0.5).view(np.uint8)
         current = cv2.mean(lab, inside if cv2.hasNonZero(inside) else None)[:3]
+        vivid, cool = scene  # tone the shade to the picture, see scene_light
+        target[1:] = 128 + (target[1:] - 128) * vivid
+        target[2] += cool
         shift = target - np.float32(current)
+        if shift[0] > 0:
+            shift[0] *= vivid  # nothing in a dull picture brightens much
         shift[0] *= 0.5  # keep highlights and shadows
         change = cv2.merge([alpha * float(v) for v in shift])
         frame[box] = cv2.cvtColor(cv2.add(lab, change, dtype=cv2.CV_8U), cv2.COLOR_LAB2BGR)
@@ -147,7 +156,33 @@ def _lip_finish(roi, mask, options, points, origin, width):
         roi[:] = np.clip(roi + (255.0 - roi) * amount, 0, 255).astype(np.uint8)
 
 
-def lipstick(frame, points, colour, intensity, style=None, **_):
+def scene_light(frame, points):
+    """How dull and how cool the picture is where this face is.
+
+    A shade painted at full strength into a dim or greyish webcam image glows
+    like a sticker. Returns (share of the shade's colourfulness to keep, shift of
+    its yellow-blue value), measured on skin and lips; (1, 0) in good light.
+    """
+    r = max(2, int(face_width(points) * 0.04))
+    spots = np.maximum(np.round(points[list(SKIN_SPOTS)]).astype(int), r)
+    skin = np.concatenate([frame[y - r:y + r, x - r:x + r].reshape(-1, 3) for x, y in spots])
+    roi, origin = _region(frame, points[lm.LIPS_OUTER], 2)
+    if roi is None or not len(skin):
+        return 1.0, 0.0
+    ring = _polygon_mask(roi.shape, [points[lm.LIPS_OUTER] - origin], 0)
+    ring *= 1 - _polygon_mask(roi.shape, [points[lm.LIPS_INNER] - origin], 0)
+    lips = roi[ring > 0.6]
+    if not len(lips):
+        return 1.0, 0.0
+    skin, lips = (np.median(cv2.cvtColor(np.float32(px.reshape(-1, 1, 3)) / 255, cv2.COLOR_BGR2LAB), axis=0)[0]
+                  for px in (skin, lips))
+    colourful = (np.hypot(*skin[1:]) + np.hypot(*lips[1:])) / 2
+    vivid = float(np.clip(colourful / SCENE_CHROMA, 0.62, 1.0))
+    cool = float(np.clip(skin[2] - skin[1], -10, 0)) * min(1.0, 2 * (1 - vivid))
+    return vivid, cool
+
+
+def lipstick(frame, points, colour, intensity, style=None, scene=(1.0, 0.0), **_):
     options = {**OPTIONS["lipstick"], **(style or {})}
     width = face_width(points)
     feather = width * 0.006
@@ -157,7 +192,7 @@ def lipstick(frame, points, colour, intensity, style=None, **_):
     mask = _polygon_mask(roi.shape, [points[lm.LIPS_OUTER] - origin], feather)
     mouth = _polygon_mask(roi.shape, [points[lm.LIPS_INNER] - origin], width * 0.003)
     mask *= 1 - mouth  # never paints teeth
-    _blend(roi, mask, colour, intensity)
+    _blend(roi, mask, colour, intensity, scene=scene)
     _lip_finish(roi, mask, options, points, origin, width)
 
 

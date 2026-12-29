@@ -142,6 +142,11 @@ puis inpainting. La recherche se fait dans une copie du visage toujours alignée
 (transformation affine sur des points rigides) et les taches sont mémorisées d'image en image
 (moyenne glissante et double seuil). Il ne distingue pas un bouton d'un grain de beauté.
 
+Le rouge à lèvres est aussi adapté à l'image : sur une webcam sombre ou grisâtre, une teinte peinte
+à pleine saturation semble collée et lumineuse. La saturation de la peau et des lèvres est mesurée ;
+quand elle est faible, la teinte est atténuée (au plus à 62 %) et refroidie. Sur une image bien
+éclairée, rien ne change.
+
 ### 4.6 Teinte et copie de look
 Médiane Lab des deux joues ; catégorie par l'angle ITA = arctan((L - 50) / b) [10] ; 12 teintes
 génériques classées par distance CIEDE2000 [11]. La copie de look extrait la couleur des lèvres,
