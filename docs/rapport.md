@@ -152,6 +152,8 @@ nue (seuil mesuré sur les visages d'essai) : auparavant, l'ombre naturelle éta
 maquillage. L'ombre et le blush sont adaptés à la peau de la personne. L'eye-liner n'est pas lu (il
 se confond avec les cils et les cheveux) et les bruns très discrets peuvent échapper : l'utilisateur
 les active et règle chaque couleur et intensité à côté de la photo.
+De même, choisir un look tout prêt affiche les réglages de chacun de ses effets (activation,
+couleur, intensité) et un curseur d'intensité globale.
 
 ### 4.7 Logique applicative
 | Indicateur ou événement | Règle |

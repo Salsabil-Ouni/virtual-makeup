@@ -127,8 +127,11 @@ function element(tag, attributes = {}, ...children) {
 }
 
 const controls = {};
-const TUNABLE = ["lipstick", "eyeshadow", "blush", "eyeliner", "lashes"];  // in the Magic tab
-let copied = {};  // strength of each feature of the copied look, at 100 %
+const COPY_FEATURES = ["lipstick", "eyeshadow", "blush", "eyeliner", "lashes"];  // in the Magic tab
+const LOOK_FEATURES = ["lipstick", "eyeshadow", "glitter", "eyeliner", "lashes", "eyebrows",
+  "blush", "contour", "highlight", "foundation", "acne remover"];  // under the ready-made looks
+let copyTuning, lookTuning;
+let openedLook = null, wantedLook = null, seenPreset;  // the look whose sliders are shown
 
 function sendEffect(name, changes) {
   busyUntil = Date.now() + 600;
@@ -208,46 +211,76 @@ function buildOptions(name, c) {
   return box;
 }
 
-// A short version of a control, next to the copied photo.
-function buildTuner(name) {
+// A short version of a control, beside a copied photo or under a ready-made look.
+function buildTuner(name, kind, group) {
   const c = controls[name];
-  const toggle = element("input", { type: "checkbox", class: "switch", "aria-label": `copied ${name}`,
+  const toggle = element("input", { type: "checkbox", class: "switch", "aria-label": `${kind} ${name}`,
     onchange: () => sendEffect(name, { on: toggle.checked }) });
-  const colour = element("input", { type: "color", title: `${name} colour`,
+  const colour = name === "acne remover" ? null : element("input", { type: "color", title: `${name} colour`,
     oninput: () => sendEffect(name, { color: colour.value.toUpperCase(), on: true }) });
   let timer = null;
-  const range = element("input", { type: "range", min: 0, max: 100, "aria-label": `copied ${name} strength`,
+  const range = element("input", { type: "range", min: 0, max: 100, "aria-label": `${kind} ${name} strength`,
     oninput: () => {
       busyUntil = Date.now() + 600;
       range.style.setProperty("--fill", `${range.value}%`);
-      copied[name] = range.value / 100 / ($("#overall").value / 100);
+      group.base[name] = range.value / 100 / (group.overall.value / 100);
       clearTimeout(timer);
       timer = setTimeout(() => sendEffect(name, { intensity: range.value / 100, on: true }), 60);
     } });
-  c.tuner = { toggle, colour, range };
-  return element("div", { class: "tuner" }, toggle, element("strong", {}, name), colour, range);
+  (c.tuners ||= []).push({ toggle, colour, range });
+  return element("div", { class: "tuner" }, toggle, element("strong", {}, name), colour || element("span"), range);
 }
 
-let overallTimer = null;
-const fillOverall = () => $("#overall").style.setProperty("--fill", `${($("#overall").value - 20) / 1.3}%`);
-$("#overall").addEventListener("input", event => {
-  fillOverall();
-  clearTimeout(overallTimer);
-  overallTimer = setTimeout(() => {
-    for (const name of TUNABLE) {
-      if (state.look[name].on && copied[name] !== undefined)
-        sendEffect(name, { intensity: Math.min(1, copied[name] * event.target.value / 100) });
-    }
-  }, 60);
-});
+// Rows of tuners under one "strength of the whole look" slider.
+function tunerGroup(kind, names, overall, rows) {
+  const group = { overall, base: {} };  // base: strength of each feature at 100 %
+  group.rows = Object.fromEntries(names.map(name => [name, buildTuner(name, kind, group)]));
+  rows.append(...Object.values(group.rows));
+  const fill = () => overall.style.setProperty("--fill", `${(overall.value - 20) / 1.3}%`);
+  let timer = null;
+  overall.addEventListener("input", () => {
+    fill();
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      for (const name of names) {
+        if (state.look[name].on && group.base[name] !== undefined)
+          sendEffect(name, { intensity: Math.min(1, group.base[name] * overall.value / 100) });
+      }
+    }, 60);
+  });
+  group.reset = base => {
+    group.base = base;
+    overall.value = 100;
+    fill();
+  };
+  return group;
+}
+
+function openLook(name) {
+  openedLook = name;
+  wantedLook = null;
+  const names = LOOK_FEATURES.filter(feature => state.look[feature].on);
+  lookTuning.reset(Object.fromEntries(names.map(feature => [feature, state.look[feature].intensity])));
+  for (const [feature, row] of Object.entries(lookTuning.rows)) row.hidden = !names.includes(feature);
+  names.forEach(paint);
+  $("#look-title").textContent = `Adjust ${name}`;
+  $("#look-tune").hidden = false;
+  for (const button of $$("#presets button")) button.classList.toggle("on", button.dataset.value === name);
+}
+
+function closeLook() {
+  openedLook = wantedLook = null;
+  $("#look-tune").hidden = true;
+  for (const button of $$("#presets button")) button.classList.remove("on");
+}
 
 function paint(name) {
   const c = controls[name], value = state.look[name];
-  if (c.tuner) {
-    c.tuner.toggle.checked = value.on;
-    c.tuner.colour.value = value.color.toLowerCase();
-    c.tuner.range.value = Math.round(value.intensity * 100);
-    c.tuner.range.style.setProperty("--fill", `${c.tuner.range.value}%`);
+  for (const tuner of c.tuners || []) {
+    tuner.toggle.checked = value.on;
+    if (tuner.colour) tuner.colour.value = value.color.toLowerCase();
+    tuner.range.value = Math.round(value.intensity * 100);
+    tuner.range.style.setProperty("--fill", `${tuner.range.value}%`);
   }
   c.toggle.checked = value.on;
   c.card.classList.toggle("off", !value.on);
@@ -272,10 +305,14 @@ function paint(name) {
 
 function buildPanel() {
   for (const [tab, names] of Object.entries(TABS)) $(`#tab-${tab}`).append(...names.map(buildControl));
-  $("#tune-rows").append(...TUNABLE.map(buildTuner));
+  copyTuning = tunerGroup("copied", COPY_FEATURES, $("#overall"), $("#tune-rows"));
+  lookTuning = tunerGroup("look", LOOK_FEATURES, $("#look-overall"), $("#look-rows"));
   for (const [name, colours] of Object.entries(config.presets)) {
     const dots = element("div", { class: "dots" }, ...colours.slice(-4).map(c => element("i", { style: `background:${c}` })));
-    const button = element("button", { onclick: () => attempt(api("/api/preset", { name })) }, dots, name);
+    const button = element("button", { onclick: () => attempt(api("/api/preset", { name }).then(() => {
+      wantedLook = name;  // its sliders open with the next state
+      busyUntil = 0;
+    })) }, dots, name);
     button.dataset.value = name;
     $("#presets").append(button);
   }
@@ -347,8 +384,13 @@ function apply(next) {
   if (state.look_version !== lookVersion && Date.now() > busyUntil) {
     lookVersion = state.look_version;
     Object.keys(controls).forEach(paint);
-    for (const button of $$("#presets button")) button.classList.toggle("on", button.dataset.value === state.preset);
+    for (const button of $$("#presets button"))
+      button.classList.toggle("on", button.dataset.value === (openedLook || state.preset));
   }
+  // A look chosen anywhere (button, wink, shade match) opens its sliders.
+  if (seenPreset !== undefined && state.preset && state.preset !== seenPreset) wantedLook = state.preset;
+  seenPreset = state.preset;
+  if (wantedLook && state.preset === wantedLook) openLook(wantedLook);
   for (const input of $$("[data-setting]")) input.checked = state.settings[input.dataset.setting];
   if (document.activeElement !== $("#filter")) $("#filter").value = state.settings.filter;
 
@@ -434,7 +476,7 @@ const actions = {
   stop: () => api("/api/stop", {}),
   snapshot: () => api("/api/snapshot", {}).then(refreshGallery),
   record: () => api("/api/record", {}).then(refreshGallery),
-  clear: () => api("/api/clear", {}),
+  clear: () => api("/api/clear", {}).then(closeLook),
   export: () => api("/api/export", {}),
   sample: () => api("/api/sample", { scenario: $("#scenario").value, split: $("#split").value, consent: $("#consent").checked }),
   compare: () => {
@@ -444,9 +486,8 @@ const actions = {
   },
   reference: () => upload("/api/reference", $("#reference-file"), result => {
     toast("Look copied ♡");
-    copied = Object.fromEntries(TUNABLE.map(name => [name, result.strengths[name] ?? state.look[name].intensity]));
-    $("#overall").value = 100;
-    fillOverall();
+    closeLook();
+    copyTuning.reset(Object.fromEntries(COPY_FEATURES.map(name => [name, result.strengths[name] ?? state.look[name].intensity])));
     $("#tune").hidden = false;
     busyUntil = 0;  // show the new values straight away
   }),
