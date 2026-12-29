@@ -99,5 +99,5 @@ MediaPipe (Google), non redistribuées.
 ## Contributions
 | Membre | Contributions |
 |---|---|
-| À compléter | |
-| À compléter | |
+| Salsabil Ouni | à compléter |
+| à compléter | à compléter |

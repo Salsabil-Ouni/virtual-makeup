@@ -89,7 +89,7 @@ def main():
     deck = Deck()
     cover = deck.slide("Virtual Makeup Assistant")
     deck.text(cover, ["Projet semestriel 4 : Landmark Tracking", "5e année Génie Informatique (DS)",
-                      "Binôme : ____________________  et  ____________________"], 0.8, 2.2, 11.5, 3, size=26)
+                      "Binôme : Salsabil Ouni  et  ____________________"], 0.8, 2.2, 11.5, 3, size=26)
 
     deck.bullets("Problématique", [
         "Essayer un maquillage sans l'appliquer",
@@ -139,8 +139,8 @@ def main():
     deck.bullets("Données et vie privée", [
         "Aucun entraînement : les données servent au réglage et à l'évaluation",
         "Visages fictifs StyleGAN (CC BY-NC 4.0) : 2 pour le réglage, 4 pour la mesure",
-        "Nos vidéos : consentement signé, séparation dev / test, jamais publiées",
-        "Annotations : 6 points par image, contrôle par un second annotateur"])
+        "Nos vidéos : webcam, accord des personnes filmées, jamais publiées",
+        "Précision (NME) sur nos vidéos : annotation manuelle pas encore réalisée"])
 
     rows = read("synthetic_benchmark.csv")
     if rows:
@@ -156,7 +156,7 @@ def main():
 
     rows = read("occlusion.csv")
     if rows:
-        slide = deck.slide("Occlusion : rien sur la main")
+        slide = deck.slide("Occlusion : la main presque épargnée")
         deck.table(slide, [["Objet", "Gestion d'occlusion", "Pixels de l'objet maquillés"]] +
                    [[{"card": "carte unie", "hand": "main"}.get(r["object"], r["object"]),
                      "activée" if r["occlusion_handling"] == "on" else "désactivée",
@@ -189,13 +189,22 @@ def main():
             "Donne une couleur proche, pas une référence de produit"])
 
     accuracy = read("accuracy.csv")
-    slide = deck.slide("Précision sur nos vidéos annotées")
     if accuracy:
+        slide = deck.slide("Précision sur nos vidéos annotées")
         deck.table(slide, [["Modèle", "Images", "Visages manqués", "NME %", "ms / image"]] +
                    [[r["model"], r["frames"], r["missed"], f"{float(r['nme_percent']):.2f}",
                      f"{float(r['median_ms']):.0f}"] for r in accuracy], 0.8, 1.6, 11.8, 16)
-    else:
-        deck.text(slide, "À PRODUIRE : annoter les clips de test puis relancer l'évaluation.", 0.8, 2.5, 11, 1, size=24)
+
+    rows = read("stability.csv")
+    if rows:
+        names = list(dict.fromkeys(r["filter"] for r in rows))
+        mean = lambda n, k: np.mean([float(r[k]) for r in rows if r["filter"] == n])
+        slide = deck.slide("Stabilisation sur nos vidéos")
+        deck.table(slide, [["Filtre", "Tremblement à l'arrêt %", "Tremblement moyen %", "Retard %"]] +
+                   [[FILTER_NAMES.get(n, n), f"{mean(n, 'jitter_still'):.2f}", f"{mean(n, 'jitter_all'):.2f}",
+                     f"{mean(n, 'lag_moving'):.2f}"] for n in names], 0.8, 1.6, 11.8, 16)
+        deck.text(slide, f"{len({r['video'] for r in rows})} clips webcam, visage immobile. % de la distance "
+                  "entre les yeux. Précision (NME) non mesurée.", 0.8, 5.4, 11.8, 0.6, size=14)
 
     deck.bullets("Difficultés et solutions", [
         "Le détecteur « voit » le visage à travers la main : ajout d'une segmentation",

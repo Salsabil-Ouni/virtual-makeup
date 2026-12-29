@@ -1,9 +1,8 @@
 # Glow Studio, assistant de maquillage virtuel : documentation technique
 
-Projet semestriel 4, sujet 5 (Landmark Tracking). Binôme : **[À COMPLÉTER]**
+Projet semestriel 4, sujet 5 (Landmark Tracking). Binôme : **Salsabil Ouni** et **[À COMPLÉTER]**
 
-> Les passages **[À COMPLÉTER]** dépendent de vos vidéos et de vos mesures. Les résultats chiffrés
-> complets sont générés dans `results/RESULTS.md`.
+Les résultats chiffrés complets sont dans `results/RESULTS.md`.
 
 ## 1. Problématique et objectifs
 Essayer un maquillage sans l'appliquer suppose que chaque effet reste collé à la bonne zone pendant
@@ -27,18 +26,18 @@ que le visage bouge, parle et tourne. Les objectifs, et la façon de les vérifi
 - **Sorties** : photo, enregistrement, export de la vidéo en pleine résolution.
 
 ### 1.2 Scénarios de test
-| Scénario | Ce que l'on attend | Vidéos dev / test |
+| Scénario | Ce que l'on attend | Couverture à ce jour |
 |---|---|---|
-| visage immobile | maquillage sans tremblement | 1 / 2 |
-| rotation jusqu'à environ 45° | effets en place, côté caché atténué | 1 / 2 |
-| pencher et hocher la tête | effets qui suivent sans retard | 1 / 1 |
-| de très près à environ 1,5 m | effets à l'échelle, alertes de distance | 0 / 1 |
-| parler, sourire, bouche ouverte, cligner | dents et yeux jamais peints | 1 / 2 |
-| main devant le visage | main non maquillée | 1 / 2 |
-| pièce sombre | visage suivi, alerte de lumière | 0 / 2 |
-| lunettes | montures épargnées autant que possible | 0 / 1 |
-| deux personnes | deux identifiants stables | 0 / 1 |
-| usage libre | comportement d'ensemble | 0 / 2 |
+| visage immobile | maquillage sans tremblement | filmé et mesuré (6.7) |
+| rotation jusqu'à environ 45° | effets en place, côté caché atténué | non mesuré |
+| pencher et hocher la tête | effets qui suivent sans retard | non mesuré |
+| de très près à environ 1,5 m | effets à l'échelle, alertes de distance | non mesuré |
+| parler, sourire, bouche ouverte, cligner | dents et yeux jamais peints | présent dans la démonstration |
+| main devant le visage | main non maquillée | démonstration ; mesuré sur image d'essai (6.3) |
+| pièce sombre | visage suivi, alerte de lumière | images assombries seulement (6.4) |
+| lunettes | montures épargnées autant que possible | présent dans la démonstration |
+| deux personnes | deux identifiants stables | présent dans la démonstration |
+| usage libre | comportement d'ensemble | présent dans la démonstration |
 
 ### 1.3 Faisabilité technique
 Tout s'exécute en Python sur un ordinateur portable sans GPU utilisé (i7-11800H), sans connexion une
@@ -171,9 +170,11 @@ couleur, intensité) et un curseur d'intensité globale.
 ## 5. Données et vie privée
 Aucun entraînement : les données servent au réglage et à l'évaluation.
 
-- **Vidéos du binôme** : **[À COMPLÉTER : nombre, durée, résolution, appareil, lumière, personnes]**,
-  selon `protocole_donnees.md`, avec `consentement.md` signé. Séparation dev / test.
-- **Annotations** : 6 points par image (coins des yeux et de la bouche).
+- **Vidéos du binôme** : deux clips « visage immobile » (30 s et 4 s, 1280×720, environ 10 images/s),
+  filmés à la webcam avec deux personnes, image terne à dominante froide, jeu de test. L'accord des
+  personnes filmées est enregistré avec chaque clip (`consentement.md`). Un troisième clip, utilisé
+  pour régler le rendu des lèvres, est exclu des mesures. Protocole complet : `protocole_donnees.md`.
+- **Annotations** : prévues (6 points par image, coins des yeux et de la bouche), pas encore réalisées.
 - **Visages de réglage et de mesure** : personnes fictives générées par StyleGAN, découpées dans
   l'illustration publiée par NVIDIA (<https://github.com/NVlabs/stylegan>, licence CC BY-NC 4.0).
   Deux visages servent au réglage, quatre autres à la mesure. Vignettes de 256 px agrandies à 768 px,
@@ -225,8 +226,8 @@ pour les deux modèles. Chaque modèle est comparé à sa propre réponse sur l'
 
 Haar + LBF ne trouve plus aucun visage en très faible lumière et en manque un sur quatre quand le bas
 du visage est caché ; MediaPipe les trouve tous. **Ce test mesure la robustesse et la constance, pas la
-précision** : un modèle peut se tromper de façon constante. La précision (NME) est mesurée sur nos
-images annotées (6.7).
+précision** : un modèle peut se tromper de façon constante. La précision (NME) demande des images
+annotées à la main et n'est pas encore mesurée (6.7).
 
 ### 6.3 Occlusion
 Un objet de contour connu est collé sur la bouche et une joue ; on compte la part de ses pixels
@@ -271,15 +272,38 @@ donne une couleur proche, pas une référence de produit.
 
 Dans l'application, sur des vidéos (aperçu limité à 960 px sur le plus grand côté, en paysage comme en
 portrait) : **9 à 14 images par seconde** selon le look. Une vidéo à 30 images par seconde se lit donc
-au ralenti dans l'aperçu ; l'export garde la pleine résolution et la vitesse d'origine. C'est la
-principale limite pour le direct.
+au ralenti dans l'aperçu ; l'export garde la pleine résolution et la vitesse d'origine. Pendant notre
+démonstration (deux personnes, enregistrement d'écran en parallèle), l'affichage indique 3 à 4
+images par seconde. C'est la principale limite pour le direct.
 
-### 6.7 Précision et stabilité sur nos vidéos
-**[À COMPLÉTER]** : `python scripts/run_evaluation.py --videos "data/raw/test/*.mp4"`, puis recopier
-les tableaux « Stabilisation on filmed videos » et « Landmark accuracy » de `results/RESULTS.md`.
+### 6.7 Stabilité et précision sur nos vidéos
+Deux clips « visage immobile » (351 images), un des deux visages suivi, détection : 100 %.
+Unités : % de la distance entre les yeux.
+
+| Méthode | Tremblement à l'arrêt | Tremblement moyen | Retard en mouvement |
+|---|---|---|---|
+| sans filtre | 0,98 | 2,37 | 0,00 |
+| EMA | 0,90 | 2,25 | 0,45 |
+| One Euro | 0,76 | 2,21 | 0,15 |
+| **tête et forme (retenu)** | **0,68** | **2,15** | 0,31 |
+| flot optique | 0,72 | 2,20 | 0,16 |
+
+Sur nos images réelles, le filtre retenu réduit le tremblement à l'arrêt de 30 % par rapport aux
+points bruts et reste le meilleur, comme sur le benchmark à vérité terrain (6.1). Sans vérité terrain,
+le tremblement est mesuré par l'accélération des points et le retard par leur écart aux points bruts.
+**La précision (NME) n'est pas mesurée** : elle demande l'annotation manuelle des images
+(`scripts/annotate.py` puis `scripts/evaluate_accuracy.py`).
 
 ### 6.8 Analyse des erreurs
-**[À COMPLÉTER : une capture par échec, scénario, cause probable, correction envisagée]**
+| Cas observé | Constat | Cause probable | Réponse |
+|---|---|---|---|
+| rouge à lèvres « fluo » sur webcam terne | peau presque grise (a = 5, b = 1 contre 8 à 27 sur les visages d'essai) | teinte peinte comme sous un éclairage de studio | teinte atténuée selon l'image (corrigé) |
+| copie de look qui vire à l'orange | photo à éclairage chaud | la dominante est lue comme du maquillage | correction par le blanc des yeux ; sans effet si yeux fermés ou fort filtre |
+| eye-liner et ombre discrète non copiés | absents du look copié | se confondent avec les cils et la paupière nue | à activer à la main |
+| main devant le visage | 3,4 % des pixels de la main maquillés (image d'essai) | couleur proche de la peau | limite |
+| bas du visage caché | écart des points de 4,38 % (images d'essai) | points devinés | alerte « visage couvert » |
+| image bruitée (notre clip) | aucun visage trouvé sur 5 des 10 images avec bruit ajouté | image déjà sombre et granuleuse | filmer avec plus de lumière |
+| lenteur à deux personnes | 3 à 4 images/s à l'écran | suivi et rendu en série sur le CPU | limite (8) |
 
 ## 7. Difficultés rencontrées et solutions
 | Difficulté | Solution |
@@ -306,6 +330,7 @@ les tableaux « Stabilisation on filmed videos » et « Landmark accuracy » de 
 - MediaPipe en Python sous Windows n'utilise pas le GPU.
 - 9 à 14 images par seconde en direct : suivi et rendu se font l'un après
   l'autre sur le CPU ; les exécuter en parallèle est la première amélioration à faire.
+- La précision (NME) sur nos vidéos et plusieurs scénarios du tableau 1.2 restent à mesurer.
 - Perspectives : exécution GPU ou navigateur (MediaPipe Web), modèle de segmentation plus rapide,
   gamme de teintes d'une marque réelle, étude utilisateur.
 

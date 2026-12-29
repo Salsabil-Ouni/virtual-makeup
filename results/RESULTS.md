@@ -35,6 +35,18 @@ Face found, by condition:
 | MediaPipe Face Landmarker | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
 | Haar + LBF | 100% | 0% | 100% | 100% | 100% | 100% | 100% | 75% |
 
+## Stabilisation on filmed videos
+
+2 videos, mean face detection rate 100.0%.
+
+| Filter | Jitter, still | Jitter, all | Lag, moving |
+|---|---|---|---|
+| none | 0.976 | 2.367 | 0.000 |
+| ema | 0.895 | 2.252 | 0.451 |
+| one_euro | 0.764 | 2.205 | 0.154 |
+| rigid_shape | 0.679 | 2.150 | 0.313 |
+| flow | 0.716 | 2.203 | 0.163 |
+
 ## Robustness to degraded images
 
 | Condition | Face found | Landmark deviation % |
