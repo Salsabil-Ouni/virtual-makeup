@@ -146,7 +146,8 @@ puis inpainting. La recherche se fait dans une copie du visage toujours alignée
 Médiane Lab des deux joues ; catégorie par l'angle ITA = arctan((L - 50) / b) [10] ; 12 teintes
 génériques classées par distance CIEDE2000 [11]. La copie de look extrait la couleur des lèvres,
 des paupières et des joues d'une photo ; la photo n'est pas enregistrée.
-L'ombre à paupières n'est retenue que si la couleur de la paupière s'écarte de celle d'une paupière
+La teinte de l'éclairage de la photo est d'abord corrigée à partir du blanc des yeux (sans cela,
+une photo chaude rendait tout rouge à lèvres orangé). L'ombre à paupières n'est retenue que si la couleur de la paupière s'écarte de celle d'une paupière
 nue (seuil mesuré sur les visages d'essai) : auparavant, l'ombre naturelle était prise pour du
 maquillage. L'ombre et le blush sont adaptés à la peau de la personne. L'eye-liner n'est pas lu (il
 se confond avec les cils et les cheveux) et les bruns très discrets peuvent échapper : l'utilisateur

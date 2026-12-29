@@ -20,6 +20,7 @@ SKIN_POINTS = (151, 199, 36, 266)
 # face, but its colour (Lab a, b) stays near this offset. Makeup moves it away.
 BARE_LID = np.array([-3.0, -2.0])
 LID_MARGIN = 8.0  # measured on test faces: bare lids stay below, coloured shadow above
+NEUTRAL_WHITE = (4.0, 3.0)  # Lab a, b of an eye white in untinted light (test faces)
 LIP_STRENGTH = 0.85  # the lip colour read is the final look, so apply nearly all of it
 
 
@@ -38,6 +39,30 @@ def _median_lab(image, mask, trim=False):
 def _bgr(lab):
     pixel = cv2.cvtColor(np.float32([[lab]]), cv2.COLOR_LAB2BGR)[0, 0]
     return tuple(int(v) for v in np.clip(pixel * 255 + 0.5, 0, 255))
+
+
+def neutralise_light(image, points):
+    """The photo without its colour tint, judged from the whites of the eyes.
+
+    Warm photos would otherwise turn every lip colour orange. Left unchanged when
+    what is seen between the lids does not look like eye white.
+    """
+    eyes = np.zeros(image.shape[:2], np.float32)
+    for side in ("left", "right"):
+        eyes = np.maximum(eyes, _polygon_mask(image.shape, [points[lm.EYE[side]]], 0))
+    lab = cv2.cvtColor(image.astype(np.float32) / 255.0, cv2.COLOR_BGR2LAB)
+    pixels = lab[eyes > 0.6]
+    skin = skin_colour(image, points, SKIN_POINTS)
+    if not len(pixels) or skin is None:
+        return image
+    low, high = np.percentile(pixels[:, 0], [65, 95])  # brighter than the iris, below the glints
+    white = np.median(pixels[(pixels[:, 0] >= low) & (pixels[:, 0] <= high)], axis=0)
+    if white[1] >= skin[1] or white[2] >= skin[2]:  # an eye white is less tinted than skin
+        return image
+    seen = np.float32(_bgr(white))
+    wanted = np.float32(_bgr((white[0], *NEUTRAL_WHITE)))
+    gain = np.clip(wanted / np.maximum(seen, 1.0), 0.7, 1.4)
+    return np.clip(image * gain + 0.5, 0, 255).astype(np.uint8)
 
 
 def look_from_face(image, points):
@@ -100,5 +125,7 @@ def look_from_image(image):
     tracker.close()
     if not faces:
         return None
-    look = look_from_face(image, faces[0].points)
-    return None if look is None else (look, skin_colour(image, faces[0].points, SKIN_POINTS))
+    points = faces[0].points
+    image = neutralise_light(image, points)
+    look = look_from_face(image, points)
+    return None if look is None else (look, skin_colour(image, points, SKIN_POINTS))

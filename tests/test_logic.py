@@ -12,7 +12,7 @@ from makeup.segmentation import move_mask
 from makeup.shades import analyse_skin, bgr_to_lab, delta_e_2000
 from makeup.smoothing import FILTERS, EMAFilter, OneEuroFilter, RigidShapeFilter
 from makeup.tracker import TrackedFace, head_pose
-from makeup.transfer import adapt_to_skin, look_from_face
+from makeup.transfer import adapt_to_skin, look_from_face, neutralise_light
 from tests.synthetic import canonical_points, drawn_face
 
 POINTS = canonical_points()
@@ -222,6 +222,16 @@ def test_copied_shades_are_fitted_to_the_wearer():
     fitted = adapt_to_skin(look, dark, light)
     assert bgr_to_lab(fitted["blush"][0])[0] > bgr_to_lab(look["blush"][0])[0] + 25  # lighter skin, lighter blush
     assert fitted["lipstick"] == look["lipstick"]
+
+
+def test_warm_light_is_removed_before_reading_colours():
+    frame = drawn_face(POINTS)
+    for eye in lm.EYE.values():
+        cv2.fillPoly(frame, [np.round(POINTS[eye]).astype(np.int32)], (215, 215, 220))
+    warm = np.clip(frame * np.float32((0.8, 1.0, 1.08)), 0, 255).astype(np.uint8)
+    lip = tuple(np.round(POINTS[14] + (POINTS[17] - POINTS[14]) * 0.6).astype(int)[::-1])
+    seen = bgr_to_lab(warm[lip])[2]
+    assert bgr_to_lab(neutralise_light(warm, POINTS)[lip])[2] < seen - 6  # less orange
 
 
 def test_reference_points_are_consistent():
