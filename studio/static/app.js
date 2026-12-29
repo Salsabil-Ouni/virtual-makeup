@@ -127,6 +127,8 @@ function element(tag, attributes = {}, ...children) {
 }
 
 const controls = {};
+const TUNABLE = ["lipstick", "eyeshadow", "blush", "eyeliner", "lashes"];  // in the Magic tab
+let copied = {};  // strength of each feature of the copied look, at 100 %
 
 function sendEffect(name, changes) {
   busyUntil = Date.now() + 600;
@@ -206,8 +208,47 @@ function buildOptions(name, c) {
   return box;
 }
 
+// A short version of a control, next to the copied photo.
+function buildTuner(name) {
+  const c = controls[name];
+  const toggle = element("input", { type: "checkbox", class: "switch", "aria-label": `copied ${name}`,
+    onchange: () => sendEffect(name, { on: toggle.checked }) });
+  const colour = element("input", { type: "color", title: `${name} colour`,
+    oninput: () => sendEffect(name, { color: colour.value.toUpperCase(), on: true }) });
+  let timer = null;
+  const range = element("input", { type: "range", min: 0, max: 100, "aria-label": `copied ${name} strength`,
+    oninput: () => {
+      busyUntil = Date.now() + 600;
+      range.style.setProperty("--fill", `${range.value}%`);
+      copied[name] = range.value / 100 / ($("#overall").value / 100);
+      clearTimeout(timer);
+      timer = setTimeout(() => sendEffect(name, { intensity: range.value / 100, on: true }), 60);
+    } });
+  c.tuner = { toggle, colour, range };
+  return element("div", { class: "tuner" }, toggle, element("strong", {}, name), colour, range);
+}
+
+let overallTimer = null;
+const fillOverall = () => $("#overall").style.setProperty("--fill", `${($("#overall").value - 20) / 1.3}%`);
+$("#overall").addEventListener("input", event => {
+  fillOverall();
+  clearTimeout(overallTimer);
+  overallTimer = setTimeout(() => {
+    for (const name of TUNABLE) {
+      if (state.look[name].on && copied[name] !== undefined)
+        sendEffect(name, { intensity: Math.min(1, copied[name] * event.target.value / 100) });
+    }
+  }, 60);
+});
+
 function paint(name) {
   const c = controls[name], value = state.look[name];
+  if (c.tuner) {
+    c.tuner.toggle.checked = value.on;
+    c.tuner.colour.value = value.color.toLowerCase();
+    c.tuner.range.value = Math.round(value.intensity * 100);
+    c.tuner.range.style.setProperty("--fill", `${c.tuner.range.value}%`);
+  }
   c.toggle.checked = value.on;
   c.card.classList.toggle("off", !value.on);
   c.range.value = Math.round(value.intensity * 100);
@@ -231,6 +272,7 @@ function paint(name) {
 
 function buildPanel() {
   for (const [tab, names] of Object.entries(TABS)) $(`#tab-${tab}`).append(...names.map(buildControl));
+  $("#tune-rows").append(...TUNABLE.map(buildTuner));
   for (const [name, colours] of Object.entries(config.presets)) {
     const dots = element("div", { class: "dots" }, ...colours.slice(-4).map(c => element("i", { style: `background:${c}` })));
     const button = element("button", { onclick: () => attempt(api("/api/preset", { name })) }, dots, name);
@@ -372,6 +414,10 @@ async function poll() {
 function upload(path, input, then) {
   input.onchange = async () => {
     if (!input.files.length) return;
+    if (input.id === "reference-file") {  // shown from the browser's memory only
+      URL.revokeObjectURL($("#reference-preview").src);
+      $("#reference-preview").src = URL.createObjectURL(input.files[0]);
+    }
     const data = new FormData();
     data.append("file", input.files[0]);
     input.value = "";
@@ -398,8 +444,11 @@ const actions = {
   },
   reference: () => upload("/api/reference", $("#reference-file"), result => {
     toast("Look copied ♡");
-    $("#copied").replaceChildren(...Object.entries(result.colours).map(([name, colour]) =>
-      element("div", {}, element("i", { style: `background:${colour}` }), name)));
+    copied = Object.fromEntries(TUNABLE.map(name => [name, result.strengths[name] ?? state.look[name].intensity]));
+    $("#overall").value = 100;
+    fillOverall();
+    $("#tune").hidden = false;
+    busyUntil = 0;  // show the new values straight away
   }),
   shade: async () => {
     const r = await api("/api/shade");

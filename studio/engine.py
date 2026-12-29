@@ -15,9 +15,9 @@ from makeup.effects import EFFECTS, OPTIONS, STYLES
 from makeup.insights import Insights
 from makeup.looks import PRESETS
 from makeup.pipeline import MakeupPipeline
-from makeup.shades import analyse_skin
+from makeup.shades import analyse_skin, skin_colour
 from makeup.smoothing import DEFAULT_FILTER, FILTERS
-from makeup.transfer import look_from_image
+from makeup.transfer import SKIN_POINTS, adapt_to_skin, look_from_image
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_SIDE = 960  # longest side of the live preview; the video export keeps the full resolution
@@ -144,21 +144,27 @@ class Studio:
             self._apply_controls()
 
     def copy_look(self, image_bytes):
-        """Apply the colours found on a reference photo. Returns the colours."""
+        """Apply the colours found on a reference photo. Returns colours and strengths."""
         image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
         if image is None:
             raise ValueError("This file is not a readable image.")
         found = look_from_image(image)
         if not found:
             raise ValueError("No face found in this photo.")
+        found, reference_skin = found
         with self.lock:
+            if self.faces and self.original is not None:  # fit the shades to whoever wears them
+                wearer = skin_colour(self.original, self.faces[0].points, SKIN_POINTS)
+                if wearer is not None:
+                    found = adapt_to_skin(found, reference_skin, wearer)
             for name, control in self.controls.items():
                 control["on"] = name in found
                 if name in found:
                     control["color"], control["intensity"] = to_hex(found[name][0]), found[name][1]
             self.preset = None
             self._apply_controls()
-        return {name: to_hex(entry[0]) for name, entry in found.items() if name != "lashes"}
+        return {"colours": {name: to_hex(entry[0]) for name, entry in found.items() if name != "lashes"},
+                "strengths": {name: round(float(entry[1]), 2) for name, entry in found.items()}}
 
     def shade_match(self):
         with self.lock:

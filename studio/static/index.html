@@ -78,10 +78,16 @@
     <div class="tab" id="tab-magic">
       <div class="block">
         <h3>Copy a look</h3>
-        <p>Choose a photo of a makeup you love. Its lip, eye and cheek colours are applied to your face. The photo is not saved.</p>
+        <p>Choose a photo of a makeup you love. Its lip, eye and cheek colours are applied to your face, fitted to your skin. The photo is not saved.</p>
         <button class="wide primary" data-act="reference">Choose a photo</button>
         <input type="file" id="reference-file" accept="image/*" hidden>
-        <div id="copied" class="swatch-list"></div>
+        <div id="tune" hidden>
+          <img id="reference-preview" alt="Your reference photo">
+          <p>Adjust anything that does not match. In a colour box, the dropper picks a colour straight from the photo.</p>
+          <p>Eyeliner and very subtle brown shadow cannot be read from a photo: switch them on here.</p>
+          <label class="field">Strength of the whole look <input type="range" id="overall" min="20" max="150" value="100"></label>
+          <div id="tune-rows"></div>
+        </div>
       </div>
       <div class="block">
         <h3>Find my shade</h3>

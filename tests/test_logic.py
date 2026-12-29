@@ -12,7 +12,7 @@ from makeup.segmentation import move_mask
 from makeup.shades import analyse_skin, bgr_to_lab, delta_e_2000
 from makeup.smoothing import FILTERS, EMAFilter, OneEuroFilter, RigidShapeFilter
 from makeup.tracker import TrackedFace, head_pose
-from makeup.transfer import look_from_face
+from makeup.transfer import adapt_to_skin, look_from_face
 from tests.synthetic import canonical_points, drawn_face
 
 POINTS = canonical_points()
@@ -206,6 +206,22 @@ def test_copy_a_look_recovers_the_lipstick_colour():
     assert delta_e_2000(bgr_to_lab(found), bgr_to_lab(wine)) < delta_e_2000(
         bgr_to_lab(found), bgr_to_lab(LIPSTICK_SHADES["Soft coral"]))
     assert "eyeshadow" not in look_from_face(drawn_face(POINTS), POINTS)
+
+
+def test_copy_a_look_reads_coloured_eyeshadow_only_when_worn():
+    frame = drawn_face(POINTS)
+    assert "eyeshadow" not in look_from_face(frame, POINTS)
+    apply_look(frame, POINTS, {"eyeshadow": ((160, 70, 30), 0.9)})  # blue
+    colour, strength = look_from_face(frame, POINTS)["eyeshadow"]
+    assert colour[0] > colour[2] and strength >= 0.45
+
+
+def test_copied_shades_are_fitted_to_the_wearer():
+    dark, light = np.array([35.0, 15.0, 20.0]), np.array([75.0, 12.0, 18.0])
+    look = {"blush": ((60, 60, 140), 0.5), "lipstick": ((40, 30, 160), 0.85)}
+    fitted = adapt_to_skin(look, dark, light)
+    assert bgr_to_lab(fitted["blush"][0])[0] > bgr_to_lab(look["blush"][0])[0] + 25  # lighter skin, lighter blush
+    assert fitted["lipstick"] == look["lipstick"]
 
 
 def test_reference_points_are_consistent():

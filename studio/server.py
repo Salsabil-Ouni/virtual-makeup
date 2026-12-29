@@ -144,7 +144,7 @@ def create_app(studio, uploads=UPLOADS):
         file = request.files.get("file")
         if not file:
             raise ValueError("Choose a photo.")
-        return done(colours=studio.copy_look(file.read()))  # read in memory, never saved
+        return done(**studio.copy_look(file.read()))  # read in memory, never saved
 
     @app.get("/api/shade")
     def shade():
