@@ -154,6 +154,17 @@ def main():
         deck.picture(slide, RESULTS / "figures" / "benchmark_jitter.png", 3.9, 4.25, 5.4)
         deck.text(slide, "Visages générés, mouvements connus. % de la distance entre les yeux.", 0.8, 7.0, 11.8, 0.4, size=12)
 
+    rows = read("stability.csv")
+    if rows:
+        names = list(dict.fromkeys(r["filter"] for r in rows))
+        mean = lambda n, k: np.mean([float(r[k]) for r in rows if r["filter"] == n])
+        slide = deck.slide("Stabilisation sur nos vidéos")
+        deck.table(slide, [["Filtre", "Tremblement à l'arrêt %", "Tremblement moyen %", "Retard %"]] +
+                   [[FILTER_NAMES.get(n, n), f"{mean(n, 'jitter_still'):.2f}", f"{mean(n, 'jitter_all'):.2f}",
+                     f"{mean(n, 'lag_moving'):.2f}"] for n in names], 0.8, 1.6, 11.8, 16)
+        deck.text(slide, f"{len({r['video'] for r in rows})} clips webcam, visage immobile. % de la distance "
+                  "entre les yeux. Précision (NME) non mesurée.", 0.8, 5.4, 11.8, 0.6, size=14)
+
     rows = read("occlusion.csv")
     if rows:
         slide = deck.slide("Occlusion : la main presque épargnée")
@@ -194,17 +205,6 @@ def main():
         deck.table(slide, [["Modèle", "Images", "Visages manqués", "NME %", "ms / image"]] +
                    [[r["model"], r["frames"], r["missed"], f"{float(r['nme_percent']):.2f}",
                      f"{float(r['median_ms']):.0f}"] for r in accuracy], 0.8, 1.6, 11.8, 16)
-
-    rows = read("stability.csv")
-    if rows:
-        names = list(dict.fromkeys(r["filter"] for r in rows))
-        mean = lambda n, k: np.mean([float(r[k]) for r in rows if r["filter"] == n])
-        slide = deck.slide("Stabilisation sur nos vidéos")
-        deck.table(slide, [["Filtre", "Tremblement à l'arrêt %", "Tremblement moyen %", "Retard %"]] +
-                   [[FILTER_NAMES.get(n, n), f"{mean(n, 'jitter_still'):.2f}", f"{mean(n, 'jitter_all'):.2f}",
-                     f"{mean(n, 'lag_moving'):.2f}"] for n in names], 0.8, 1.6, 11.8, 16)
-        deck.text(slide, f"{len({r['video'] for r in rows})} clips webcam, visage immobile. % de la distance "
-                  "entre les yeux. Précision (NME) non mesurée.", 0.8, 5.4, 11.8, 0.6, size=14)
 
     deck.bullets("Difficultés et solutions", [
         "Le détecteur « voit » le visage à travers la main : ajout d'une segmentation",

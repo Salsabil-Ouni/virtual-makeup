@@ -135,16 +135,16 @@ effets mat et brillant réglables en modulant la luminance, grains fixes par rap
 (paillettes, scintillant), eye-liner
 effilé avec sa pointe, construit sur la paupière ; enlumineur en dégradés gaussiens ; atténuation du côté caché quand la tête tourne.
 
+Le rouge à lèvres est aussi adapté à l'image : sur une webcam sombre ou grisâtre, une teinte peinte
+à pleine saturation semble collée et lumineuse. La saturation de la peau et des lèvres est mesurée ;
+quand elle est faible, la teinte est atténuée (au plus à 62 %) et refroidie. Sur une image bien
+éclairée, rien ne change.
+
 ### 4.5 Anti-imperfections
 Écart à une image filtrée par médiane (plus rouge ou plus sombre), petites composantes connexes,
 puis inpainting. La recherche se fait dans une copie du visage toujours alignée de la même façon
 (transformation affine sur des points rigides) et les taches sont mémorisées d'image en image
 (moyenne glissante et double seuil). Il ne distingue pas un bouton d'un grain de beauté.
-
-Le rouge à lèvres est aussi adapté à l'image : sur une webcam sombre ou grisâtre, une teinte peinte
-à pleine saturation semble collée et lumineuse. La saturation de la peau et des lèvres est mesurée ;
-quand elle est faible, la teinte est atténuée (au plus à 62 %) et refroidie. Sur une image bien
-éclairée, rien ne change.
 
 ### 4.6 Teinte et copie de look
 Médiane Lab des deux joues ; catégorie par l'angle ITA = arctan((L - 50) / b) [10] ; 12 teintes
@@ -284,7 +284,7 @@ Unités : % de la distance entre les yeux.
 |---|---|---|---|
 | sans filtre | 0,98 | 2,37 | 0,00 |
 | EMA | 0,90 | 2,25 | 0,45 |
-| One Euro | 0,76 | 2,21 | 0,15 |
+| One Euro | 0,76 | 2,20 | 0,15 |
 | **tête et forme (retenu)** | **0,68** | **2,15** | 0,31 |
 | flot optique | 0,72 | 2,20 | 0,16 |
 
