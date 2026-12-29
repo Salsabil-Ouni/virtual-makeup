@@ -57,10 +57,10 @@ Object of known outline pasted over the mouth and a cheek, 4 images each.
 
 | Object | Occlusion handling | Object pixels painted % |
 |---|---|---|
-| card | off | 25.0 |
+| card | off | 19.6 |
 | card | on | 0.1 |
-| hand | off | 15.0 |
-| hand | on | 4.7 |
+| hand | off | 12.0 |
+| hand | on | 3.4 |
 
 ## Copy a look: recovering an applied lipstick shade
 
