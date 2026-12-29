@@ -86,7 +86,7 @@ def test_every_style_renders(effect, style):
     assert (np.abs(out.astype(int) - frame).sum(axis=2) > 12).sum() > 30
 
 
-@pytest.mark.parametrize("setting", ["matte", "gloss", "shimmer", "liner"])
+@pytest.mark.parametrize("setting", ["matte", "gloss", "shimmer"])
 def test_each_lipstick_slider_changes_the_lips_only(setting):
     frame = drawn_face(POINTS)
     # A bright patch gives the matte setting a highlight to flatten.
@@ -100,13 +100,6 @@ def test_each_lipstick_slider_changes_the_lips_only(setting):
     ys, xs = np.nonzero(difference > 8)
     low, high = POINTS[lm.LIPS_OUTER].min(axis=0), POINTS[lm.LIPS_OUTER].max(axis=0)
     assert xs.min() > low[0] - 8 and xs.max() < high[0] + 8 and ys.min() > low[1] - 8 and ys.max() < high[1] + 8
-
-
-def test_lip_line_colour_can_be_chosen():
-    frame = drawn_face(POINTS)
-    apply_look(frame, POINTS, {"lipstick": ((40, 30, 160), 0.8, {"liner": 1.0, "liner_colour": (0, 255, 0)})})
-    assert ((frame[..., 1].astype(int) - frame[..., 2]) > 60).sum() > 30
-    assert set(OPTIONS["lipstick"]) == {"matte", "gloss", "shimmer", "liner", "liner_colour"}
 
 
 @pytest.mark.parametrize("side", ["left", "right"])

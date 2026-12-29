@@ -133,7 +133,7 @@ suivante. En export et en évaluation, la segmentation est synchrone.
 Masques polygonaux adoucis ; mélange dans l'espace Lab qui déplace la chromaticité vers la teinte et
 la luminance partiellement, ce qui conserve la texture ; intérieur de la bouche et yeux exclus ;
 effets mat et brillant réglables en modulant la luminance, grains fixes par rapport au visage
-(paillettes, scintillant), contour des lèvres d'épaisseur et de couleur réglables ; eye-liner
+(paillettes, scintillant), eye-liner
 effilé avec sa pointe, construit sur la paupière ; enlumineur en dégradés gaussiens ; atténuation du côté caché quand la tête tourne.
 
 ### 4.5 Anti-imperfections

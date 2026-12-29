@@ -57,10 +57,9 @@ def test_bad_requests_get_a_message(client):
 
 def test_lipstick_settings(client):
     send = lambda options: client.post("/api/effect", headers=HEADERS, json={"name": "lipstick", "options": options})
-    assert send({"gloss": 0.7, "liner": 2, "liner_colour": "#112233"}).status_code == 200
+    assert send({"gloss": 0.7, "shimmer": 2}).status_code == 200
     options = client.get("/api/state").get_json()["look"]["lipstick"]["options"]
-    assert options["gloss"] == 0.7 and options["liner"] == 1.0 and options["liner_colour"] == "#112233"
-    assert send({"liner_colour": None}).status_code == 200
+    assert options["gloss"] == 0.7 and options["shimmer"] == 1.0
     assert send({"glitter": 1}).status_code == 400
     assert "lipstick" not in client.get("/api/config").get_json()["styles"]
 

@@ -7,9 +7,7 @@ const TABS = {
   face: ["foundation", "acne remover", "contour", "blush", "highlight"],
 };
 const STYLE_NAMES = { wing: "winged" };
-const OPTION_NAMES = { matte: "Matte", gloss: "Gloss", shimmer: "Shimmer", liner: "Line thickness" };
-const LINER_COLOURS = [["Nude", "#9A5F55"], ["Rose", "#8E3F52"], ["Red", "#7E141E"], ["Berry", "#5E1E3A"],
-  ["Brown", "#53301F"]];
+const OPTION_NAMES = { matte: "Matte", gloss: "Gloss", shimmer: "Shimmer" };
 
 // Said when a makeup is added or changed, then every few seconds while a face is on screen.
 const FEATURE_COMPLIMENTS = {
@@ -188,7 +186,7 @@ function buildControl(name) {
   return c.card;
 }
 
-// Extra sliders (matte, gloss, shimmer, lip line) and the lip line colour.
+// Extra sliders: matte, gloss, shimmer.
 function buildOptions(name, c) {
   const box = element("div", { class: "options" });
   const send = changes => sendEffect(name, { options: { ...state.look[name].options, ...changes }, on: true });
@@ -205,17 +203,6 @@ function buildOptions(name, c) {
     c.sliders[key] = range;
     box.append(element("label", {}, element("span", {}, label), range));
   }
-  c.linerAny = element("input", { type: "color", title: "Any line colour",
-    oninput: () => send({ liner_colour: c.linerAny.value.toUpperCase() }) });
-  c.linerAuto = element("button", { class: "auto", onclick: () => send({ liner_colour: null }) }, "Auto");
-  c.linerDots = LINER_COLOURS.map(([title, colour]) => {
-    const dot = element("button", { title, "aria-label": `${title} line`, style: `background:${colour}`,
-      onclick: () => send({ liner_colour: colour }) });
-    dot.dataset.value = colour;
-    return dot;
-  });
-  box.append(element("span", { class: "family" }, "Line colour"),
-    element("div", { class: "shades liner" }, c.linerAuto, ...c.linerDots, c.linerAny));
   return box;
 }
 
@@ -239,10 +226,6 @@ function paint(name) {
       range.value = Math.round(value.options[key] * 100);
       range.style.setProperty("--fill", `${range.value}%`);
     }
-    const line = value.options.liner_colour;
-    c.linerAuto.classList.toggle("on", !line);
-    for (const dot of c.linerDots) dot.classList.toggle("on", dot.dataset.value === line);
-    if (line) c.linerAny.value = line.toLowerCase();
   }
 }
 

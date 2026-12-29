@@ -96,10 +96,8 @@ class Studio:
             if not c["on"]:
                 continue
             style = c["style"]
-            if name in OPTIONS:  # the liner colour is kept as hex text in the controls
+            if name in OPTIONS:
                 style = dict(c["options"])
-                if style["liner_colour"]:
-                    style["liner_colour"] = from_hex(style["liner_colour"])
             self.pipeline.look[name] = (from_hex(c["color"]), c["intensity"], style)
         self.look_version += 1
         if self.paused or (self.capture is None and self.original is not None):
@@ -132,10 +130,7 @@ class Studio:
                 for key, value in dict(changes["options"]).items():
                     if key not in OPTIONS.get(name, {}):
                         raise ValueError(f"Unknown setting for {name}: {key}")
-                    if key == "liner_colour":
-                        options[key] = to_hex(from_hex(value)) if value else None
-                    else:
-                        options[key] = float(np.clip(float(value), 0, 1))
+                    options[key] = float(np.clip(float(value), 0, 1))
                 control["options"] = options
             self.controls[name] = control
             self.preset = None

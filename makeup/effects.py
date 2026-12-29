@@ -17,9 +17,8 @@ STYLES = {
     "lashes": ["natural", "volume", "wispy"],
     "blush": ["lifted", "apples"],
 }
-# Continuous settings in [0, 1]; "liner_colour" is BGR, or None for a darker
-# shade of the lipstick.
-OPTIONS = {"lipstick": {"matte": 0.0, "gloss": 0.0, "shimmer": 0.0, "liner": 0.0, "liner_colour": None}}
+# Continuous settings in [0, 1].
+OPTIONS = {"lipstick": {"matte": 0.0, "gloss": 0.0, "shimmer": 0.0}}
 
 
 def _soften(mask, feather):
@@ -159,12 +158,6 @@ def lipstick(frame, points, colour, intensity, style=None, **_):
     mouth = _polygon_mask(roi.shape, [points[lm.LIPS_INNER] - origin], width * 0.003)
     mask *= 1 - mouth  # never paints teeth
     _blend(roi, mask, colour, intensity)
-    if options["liner"] > 0:  # pencil along the inside of the outer contour
-        outline = _curve(points[lm.LIPS_OUTER], closed=True) - origin
-        # Half of the stroke falls outside the lips and is cut off by the mask.
-        line = _strokes(roi.shape, [outline], width * (0.012 + 0.032 * options["liner"]), width * 0.003)
-        pencil = options["liner_colour"] or tuple(int(c * 0.55) for c in colour)
-        _blend(roi, line * mask, pencil, 0.85, keep_texture=False)
     _lip_finish(roi, mask, options, points, origin, width)
 
 

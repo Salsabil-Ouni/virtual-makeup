@@ -9,8 +9,7 @@ objets placés devant le visage ne sont pas maquillés. Tout s'exécute en local
 ## Fonctionnalités
 **Maquillage** : anti-imperfections, fond de teint, contouring, blush, enlumineur, sourcils, ombre à
 paupières (3 styles), paillettes, eye-liner (ailé, classique, épais), mascara/cils (3 styles), rouge à
-lèvres (26 teintes ; curseurs mat, brillant, scintillant et épaisseur du contour, couleur du contour
-au choix). Palettes et couleurs libres, intensité réglable, 4 looks.
+lèvres (26 teintes ; curseurs mat, brillant et scintillant). Palettes et couleurs libres, intensité réglable, 4 looks.
 
 **Compliments** : un mot gentil à chaque maquillage ajouté ou modifié, à chaque sourire, puis toutes
 les 5 secondes tant qu'un visage est à l'écran (affichés dans l'interface seulement, jamais sur les
