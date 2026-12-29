@@ -456,15 +456,11 @@ async function poll() {
 function upload(path, input, then) {
   input.onchange = async () => {
     if (!input.files.length) return;
-    if (input.id === "reference-file") {  // shown from the browser's memory only
-      URL.revokeObjectURL($("#reference-preview").src);
-      $("#reference-preview").src = URL.createObjectURL(input.files[0]);
-    }
-    const data = new FormData();
-    data.append("file", input.files[0]);
+    const file = input.files[0], data = new FormData();
+    data.append("file", file);
     input.value = "";
     toast("Working on it…");
-    attempt(api(path, data).then(then));
+    attempt(api(path, data).then(result => then(result, file)));
   };
   input.click();
 }
@@ -484,7 +480,9 @@ const actions = {
     $("#compare").classList.toggle("on", comparing);
     draw();
   },
-  reference: () => upload("/api/reference", $("#reference-file"), result => {
+  reference: () => upload("/api/reference", $("#reference-file"), (result, file) => {
+    URL.revokeObjectURL($("#reference-preview").src);  // shown from the browser's memory only,
+    $("#reference-preview").src = URL.createObjectURL(file);  // and only once its colours were read
     toast("Look copied ♡");
     closeLook();
     copyTuning.reset(Object.fromEntries(COPY_FEATURES.map(name => [name, result.strengths[name] ?? state.look[name].intensity])));
