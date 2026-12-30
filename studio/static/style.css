@@ -50,12 +50,12 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 #badge { position: absolute; top: 16px; right: 16px; background: #e5484d; color: #fff; border-radius: 99px; padding: 6px 14px;
   font-size: 12px; font-weight: 600; animation: blink 1.4s infinite; }
 @keyframes blink { 50% { opacity: .55; } }
-#toast { position: absolute; bottom: 18px; background: var(--ink); color: #fff; border-radius: 99px; padding: 9px 18px;
+#toast { position: absolute; bottom: 48px; background: var(--ink); color: #fff; border-radius: 99px; padding: 9px 18px;
   font-size: 13px; max-width: 90%; }
 
-#compliment { position: absolute; bottom: 66px; max-width: 90%; text-align: center; pointer-events: none;
-  background: rgba(255, 255, 255, .94); color: var(--pink-dark); border: 1px solid var(--line); border-radius: 99px;
-  padding: 9px 22px; font: 700 17px "Segoe Script", "Comic Sans MS", cursive; box-shadow: var(--shadow); }
+#compliment { position: absolute; bottom: 10px; max-width: 90%; text-align: center; pointer-events: none;
+  background: rgba(255, 255, 255, .5); color: var(--pink-dark); border-radius: 99px;
+  padding: 4px 14px; font: 700 14px "Segoe Script", "Comic Sans MS", cursive; text-shadow: 0 0 4px #fff, 0 0 2px #fff; }
 #compliment.pop { animation: pop .45s ease-out; }
 @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.9); } }
 button, .button { font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--pink-soft);
