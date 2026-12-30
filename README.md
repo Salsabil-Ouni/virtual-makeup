@@ -93,9 +93,3 @@ MediaPipe Face Landmarker and multiclass selfie segmentation (Google, Apache 2.0
 (comparison baseline, file published by GSOC2017/kurnianggoro for OpenCV); models are downloaded, not
 versioned. Evaluation images: StyleGAN (NVIDIA, CC BY-NC 4.0) and a MediaPipe sample image (Google),
 not redistributed.
-
-## Contributions
-| Member | Contributions |
-|---|---|
-| Salsabil Ouni | to complete |
-| Yakine Bannour | to complete |
