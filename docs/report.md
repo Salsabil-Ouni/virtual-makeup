@@ -20,7 +20,7 @@ face moves, talks and turns. The objectives, and how each one is checked:
 - **Inputs**: webcam or video file (mp4, avi, mov, mkv, webm), up to two faces.
 - **Makeup**: 11 adjustable effects (colour, strength, style), 4 looks, palettes, copying a look from a
   photo, foundation shade finder.
-- **Tracking results on screen**: face points and an identifier per person (on demand), before/after
+- **Tracking results on screen**: face points with a "detected face" label (on demand), before/after
   comparison, head pose, detection rate, covered share of the face, events.
 - **Application logic**: alerts, hands-free gestures, session report as JSON and CSV.
 - **Outputs**: photo, recording, full-resolution video export.
