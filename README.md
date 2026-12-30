@@ -98,4 +98,4 @@ not redistributed.
 | Member | Contributions |
 |---|---|
 | Salsabil Ouni | to complete |
-| to complete | to complete |
+| Yakine Bannour | to complete |

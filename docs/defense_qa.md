@@ -21,6 +21,29 @@ with itself. It shows robustness and consistency; precision comes from NME on an
 **Why a second model (segmentation)?** Face points are predicted even when the face is hidden: without
 segmentation, lipstick is painted on the hand. (`makeup/segmentation.py`)
 
+## How the vision part works
+**What are the two steps of landmark detection?** A small detector (BlazeFace, 128x128 input) finds the
+face; the crop, at 256x256, goes to a network that regresses 478 points at once (x, y, z).
+
+**Detection, regression, segmentation: what is the difference?** Detection gives a box, landmark
+regression gives coordinates of fixed points, semantic segmentation gives a class for every pixel.
+
+**What does the segmentation network output?** Six probability maps (background, hair, body skin, face
+skin, clothes, accessories). We keep face skin and ramp it between 0.5 and 0.9.
+
+**How is a slow mask kept on a moving face?** A similarity transform (scale, rotation, shift) is fitted
+between 11 rigid points then and now (`cv2.estimateAffinePartial2D`, least median of squares) and the
+mask is warped with it.
+
+**Why the Lab colour space?** It separates lightness from colour, so we can change the colour of the
+lips while keeping their light and shadow, which is their texture.
+
+**How is a polygon turned into lipstick?** Fill the lip contour from point indices, subtract the mouth
+opening, blur the edge, then add mask x strength x (shade - average lip colour) to each pixel.
+
+**Did you train any model?** No. All networks are Google's pretrained MediaPipe models; our work is the
+tracking over time, the occlusion handling, the rendering, the application and the evaluation.
+
 ## Temporal tracking
 **What is "tracking" here?** MediaPipe tracks the face region from one frame to the next; we associate
 faces by nearest centre (stable identifier), filter the points over time, and move the skin mask with

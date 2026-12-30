@@ -2,6 +2,8 @@
 
     python scripts/make_slides.py [output.pptx]
 
+An existing file is never overwritten, so changes made by hand are not lost.
+
 Run it again after each evaluation: tables and charts are read from results/.
 Screenshots are read from data/screens/ (not versioned, they show real faces);
 a slide keeps its text when a picture is missing.
@@ -185,7 +187,7 @@ def main():
     deck.text(s, "A virtual makeup assistant", 0.72, 2.35, 5, 0.5, size=24)
     deck.text(s, ["Semester project 4: Landmark Tracking", "5th year Computer Engineering, Data Science"],
               0.72, 3.4, 5, 1.1, size=16)
-    deck.box(s, 0.75, 4.9, 4.6, 1.0, "Salsabil Ouni  and  ____________________", line=PALE, size=16, bold=True)
+    deck.box(s, 0.75, 4.9, 4.6, 1.0, "Salsabil Ouni  and  Yakine Bannour", line=PALE, size=16, bold=True)
     deck.picture(s, SCREENS / "looks.png", 5.9, 1.2, 7.0, 5.0)
 
     s = deck.slide("The problem", "Trying makeup without applying it")
@@ -393,6 +395,8 @@ def main():
                    ("Your questions", "Thank you")], 9.75, 1.6, 2.8, 1.45)
 
     target = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "livrables" / "presentation.pptx"
+    if target.exists():
+        raise SystemExit(f"{target} already exists: give another file name")
     target.parent.mkdir(parents=True, exist_ok=True)
     deck.presentation.save(target)
     print("written", target)

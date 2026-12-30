@@ -1,6 +1,6 @@
 # Glow Studio, a virtual makeup assistant: technical documentation
 
-Semester project 4, subject 5 (Landmark Tracking). Team: **Salsabil Ouni** and **[TO COMPLETE]**
+Semester project 4, subject 5 (Landmark Tracking). Team: **Salsabil Ouni** and **Yakine Bannour**
 
 The full numerical results are in `results/RESULTS.md`.
 
@@ -98,6 +98,21 @@ flowchart LR
 | `studio/engine.py`, `server.py`, `static/` | application and interface |
 
 ## 4. Methods
+
+### 4.0 The processing chain, step by step
+| Step | What happens | Input and output |
+|---|---|---|
+| 1. Face detection | BlazeFace finds the face. In video mode it only runs again when the face is lost | image at 128×128, to a face region |
+| 2. Landmark regression | a second network regresses all points at once; each index always denotes the same place on a face | face crop at 256×256, to 478 (x, y, z) points and a presence score |
+| 3. Expressions and pose | a third network scores 52 blendshapes; the pose comes from the 4×4 face transform matrix | 146 points, to 52 scores in [0, 1] |
+| 4. Temporal filtering | faces are matched to the previous ones by nearest centre, then filtered (4.1) | raw points, to stable points |
+| 5. Segmentation | every pixel of a square crop (1.7 times the face) is classified | crop at 256×256, to 6 probabilities per pixel |
+| 6. Skin mask | only the face skin probability p is kept: m = (p - 0.5) / 0.4, limited to [0, 1] | probability map, to a soft mask |
+| 7. Mask motion | similarity transform p' = sRp + t fitted on 11 rigid points (least median of squares) | old mask, to a mask on the current frame |
+| 8. Rendering | polygon mask from point indices, softened; blend in Lab space (4.4) | stable points and mask, to the final image |
+
+The final image is original × (1 - m) + made-up × m. The landmarks say where an effect should be; the
+segmentation says whether skin is actually visible there.
 
 ### 4.1 Temporal stabilisation
 - **EMA**: exponential moving average, simple baseline.
